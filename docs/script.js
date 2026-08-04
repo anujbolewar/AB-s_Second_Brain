@@ -196,7 +196,7 @@ fetch('data/eval_results.json')
   })
   .catch(() => {
     const grid = document.getElementById('eval-results');
-    if (grid) grid.innerHTML = '<p>No evaluation results yet. Run <code>python3 scripts/evaluate_retrieval.py</code>.</p>';
+    if (grid) grid.innerHTML = '<p>Evaluation results unavailable.</p>';
   });
 
 // ── KaTeX render ──────────────────────────────────────────────────────────
