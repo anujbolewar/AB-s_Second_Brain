@@ -205,7 +205,7 @@ details.read-more .body p { font-size: 0.95rem; }
 }
 .katex-inline { overflow-x: auto; display: inline-block; max-width: 100%; vertical-align: middle; }
 
-/* ── Walkthrough (advanced) ──────────────────────────────────────────────── */
+/* ── React Flow walkthrough (advanced) ───────────────────────────────────── */
 .wt-stage {
   background: var(--bg-alt);
   border: 1px solid var(--border);
@@ -213,10 +213,50 @@ details.read-more .body p { font-size: 0.95rem; }
   padding: 1.25rem;
   margin-top: 1rem;
 }
-.wt-progress { height: 5px; background: var(--node-idle); border-radius: 999px; overflow: hidden; margin-bottom: 1rem; }
-.wt-progress-bar { height: 100%; width: calc(100% / 9); background: var(--accent); border-radius: 999px; transition: width 0.45s ease; }
-.wt-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; }
-.wt-controls #step-counter { color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+
+.flow-root { display: flex; flex-direction: column; gap: 1rem; }
+.flow-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.flow-counter {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--fg);
+  letter-spacing: 0.02em;
+}
+.flow-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+.flow-canvas {
+  height: 380px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #000;
+  overflow: hidden;
+}
+.flow-canvas .react-flow__attribution {
+  background: transparent;
+  color: var(--fg-dim);
+}
+.flow-canvas .react-flow__attribution a { color: var(--fg-dim); }
+
+.flow-detail {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+}
+.flow-detail-num {
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+}
+.flow-detail-title { font-size: 1.35rem; font-weight: 700; color: var(--fg); margin: 0.2rem 0 0.3rem; }
+.flow-detail p { margin: 0; font-size: 1rem; }
 
 .btn {
   background: var(--card);
@@ -233,28 +273,8 @@ details.read-more .body p { font-size: 0.95rem; }
 .btn-primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
 .btn-primary:hover { background: #fff; }
 
-.pipeline { width: 100%; height: auto; display: block; margin-bottom: 1rem; }
-.pipe-line { stroke: var(--node-idle); stroke-width: 3; stroke-dasharray: 4000; stroke-dashoffset: 4000; transition: stroke-dashoffset 1.2s ease; }
-.pipe-line.drawn { stroke-dashoffset: 0; }
-.pipe-node {
-  cursor: pointer;
-  fill: var(--bg-alt);
-  stroke: var(--node-idle);
-  stroke-width: 2;
-  transition: fill 0.3s ease, stroke 0.3s ease, filter 0.3s ease;
-}
-.pipe-node.lit { fill: var(--node-lit); stroke: var(--node-lit); filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35)); }
-.pipe-label { fill: var(--fg-dim); font-size: 10px; text-anchor: middle; transition: fill 0.3s ease; }
-.pipe-node.lit + .pipe-label, .pipe-label.lit { fill: var(--fg); font-weight: 700; }
-.pipe-step { fill: var(--fg); font-size: 11px; font-weight: 700; text-anchor: middle; }
-
-#steps { position: relative; min-height: 280px; }
-.step { display: none; opacity: 0; transform: translateX(24px); animation: step-in 0.4s ease forwards; }
-.step.active { display: block; }
-@keyframes step-in { to { opacity: 1; transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .step { animation: none; transform: none; }
-  .pipe-line, .wt-progress-bar, .flow-step, .benefit { transition: none; }
+  .flow-step, .benefit { transition: none; }
 }
 
 /* ── Gallery (aligned) ───────────────────────────────────────────────────── */

@@ -6,6 +6,7 @@
   <title>Second Brain – Your Private AI Memory</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/reactflow@11.11.4/dist/style.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
@@ -166,57 +167,11 @@
     </div>
 
     <details class="read-more">
-      <summary>Read more — the full 9‑step walkthrough</summary>
+      <summary>Read more — the full 9‑step walkthrough (interactive)</summary>
       <div class="body">
-        <div class="wt-stage">
-          <div class="wt-progress"><div class="wt-progress-bar"></div></div>
-          <svg class="pipeline" viewBox="0 0 900 150" role="img" aria-label="Nine-step pipeline diagram">
-            <line id="pipe-line" class="pipe-line" x1="50" y1="75" x2="850" y2="75"></line>
-            <g id="nodes"></g>
-          </svg>
-          <div id="steps">
-            <article class="step active">
-              <h3>1 · Vault</h3>
-              <p>Raw markdown organized into numbered folders — from scratchpad (<code>05-Daily</code>) to permanent memory (<code>02-Knowledge</code>).</p>
-            </article>
-            <article class="step">
-              <h3>2 · Watcher</h3>
-              <p><code>watch_vault.sh</code> watches for file saves (with a 3‑second debounce) and triggers re‑indexing automatically.</p>
-            </article>
-            <article class="step">
-              <h3>3 · Ingestion</h3>
-              <p><code>index_vault.py</code> strips the note’s metadata and skips anything that hasn’t changed (using a content hash).</p>
-            </article>
-            <article class="step">
-              <h3>4 · Chunking</h3>
-              <p>Text is split into ~200‑word pieces with a small overlap, so each piece stays meaningful and fits the model.</p>
-            </article>
-            <article class="step">
-              <h3>5 · Embedding</h3>
-              <p>Each chunk is turned into a number‑vector that captures its meaning, using a local model (<code>mxbai-embed-large</code>).</p>
-            </article>
-            <article class="step">
-              <h3>6 · Vector store</h3>
-              <p>Vectors are saved in a local database (ChromaDB) so similar chunks can be found instantly.</p>
-            </article>
-            <article class="step">
-              <h3>7 · Retrieval</h3>
-              <p>Your question is embedded the same way, then the closest chunks are pulled out.</p>
-            </article>
-            <article class="step">
-              <h3>8 · Synthesis</h3>
-              <p>The AI answers using only those chunks and must cite each source and score.</p>
-            </article>
-            <article class="step">
-              <h3>9 · Semantic graph</h3>
-              <p>Related notes are linked automatically so you can see your ideas connect.</p>
-            </article>
-          </div>
-          <div class="wt-controls">
-            <button id="prev-step" class="btn">← Back</button>
-            <span id="step-counter">1 / 9</span>
-            <button id="next-step" class="btn btn-primary">Next →</button>
-          </div>
+        <p>Every step of the pipeline is a node in the graph below. Press <strong>Play</strong> to watch each node unfold one by one, or click any node / step to jump straight to it. Drag to pan, scroll to zoom.</p>
+        <div id="flow-app" class="wt-stage" style="min-height: 520px;">
+          <p class="lede">Loading interactive diagram…</p>
         </div>
       </div>
     </details>
@@ -275,6 +230,9 @@
     <p>© 2026 Anuj Bolewar · <a href="https://github.com/anujbolewar/AB-s_Second_Brain">GitHub repo</a> · <a href="https://anujbolewar.github.io/AB-s_Second_Brain">This site</a></p>
   </footer>
 
+  <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/reactflow@11.11.4/dist/umd/index.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

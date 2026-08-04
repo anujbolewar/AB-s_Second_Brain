@@ -1,84 +1,154 @@
-// ── Walkthrough controller (advanced, behind "Read more") ─────────────────
-const STEPS = [
-  { label: 'Vault', pos: [50, 75] },
-  { label: 'Watcher', pos: [150, 75] },
-  { label: 'Ingestion', pos: [250, 75] },
-  { label: 'Chunking', pos: [350, 75] },
-  { label: 'Embedding', pos: [450, 75] },
-  { label: 'Vector DB', pos: [550, 75] },
-  { label: 'Retrieval', pos: [650, 75] },
-  { label: 'Synthesis', pos: [750, 75] },
-  { label: 'Graph', pos: [850, 75] },
-];
+// ═══════════════════════════════════════════════════════════════════════════
+// Second Brain – docs site script
+// Interactive React Flow pipeline + Chart.js + evaluation + KaTeX
+// ═══════════════════════════════════════════════════════════════════════════
 
-const stepEls = Array.from(document.querySelectorAll('.step'));
-const counter = document.getElementById('step-counter');
-const prevBtn = document.getElementById('prev-step');
-const nextBtn = document.getElementById('next-step');
-const progressBar = document.querySelector('.wt-progress-bar');
-const line = document.getElementById('pipe-line');
-const nodesGroup = document.getElementById('nodes');
-let current = 0;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-if (nodesGroup && stepEls.length) {
-  function buildNodes() {
-    STEPS.forEach((s, i) => {
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.style.cursor = 'pointer';
-      g.addEventListener('click', () => goTo(i));
+// ── React Flow: unfold the pipeline node by node ──────────────────────────
+// Uses React + ReactDOM + ReactFlow loaded via UMD CDN in index.html.
+(function mountFlow() {
+  if (!window.React || !window.ReactDOM || !window.ReactFlow || !document.getElementById('flow-app')) return;
+  const { React, ReactDOM, ReactFlow: RF } = window;
+  const h = React.createElement;
 
-      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      circle.setAttribute('cx', s.pos[0]);
-      circle.setAttribute('cy', s.pos[1]);
-      circle.setAttribute('r', 16);
-      circle.setAttribute('class', 'pipe-node');
+  const STEPS = [
+    { label: 'Vault',        text: 'Raw markdown notes, organised into numbered folders — from daily scratchpads to permanent knowledge.' },
+    { label: 'Watcher',      text: 'watch_vault.sh watches for saved files (with a 3-second debounce) and triggers re-indexing automatically.' },
+    { label: 'Ingestion',    text: 'index_vault.py strips metadata and skips anything unchanged, using a content hash. Only new text moves forward.' },
+    { label: 'Chunking',     text: 'Text is split into ~200-word pieces with a small overlap, so each piece stays meaningful and fits the model.' },
+    { label: 'Embedding',    text: 'Each chunk becomes a number-vector that captures its meaning, computed locally with mxbai-embed-large.' },
+    { label: 'Vector DB',    text: 'Vectors are stored in a local ChromaDB index so similar chunks can be found instantly.' },
+    { label: 'Retrieval',    text: 'Your question is embedded the same way, then the closest matching chunks are pulled out.' },
+    { label: 'Synthesis',    text: 'The AI answers using only those chunks and must cite each source and its match score.' },
+    { label: 'Graph',        text: 'Related notes are auto-linked so you can see how your ideas connect.' },
+  ];
 
-      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      label.setAttribute('x', s.pos[0]);
-      label.setAttribute('y', s.pos[1] - 26);
-      label.setAttribute('class', 'pipe-label');
-      label.textContent = s.label;
+  // Serpentine layout: 5 on top, 4 below.
+  const POS = [
+    [30, 20], [225, 20], [420, 20], [615, 20], [810, 20],
+    [810, 190], [615, 190], [420, 190], [225, 190],
+  ];
 
-      const num = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      num.setAttribute('x', s.pos[0]);
-      num.setAttribute('y', s.pos[1] + 4);
-      num.setAttribute('class', 'pipe-step');
-      num.textContent = i + 1;
-
-      g.append(circle, label, num);
-      nodesGroup.appendChild(g);
-    });
+  function FlowNode({ data }) {
+    const revealed = data.revealed;
+    const active = data.active;
+    const inner = {
+      background: active ? '#262626' : '#141414',
+      border: active ? '1px solid #f2f2f2' : '1px solid rgba(255,255,255,.22)',
+      borderRadius: 12,
+      padding: '10px 14px',
+      width: 150,
+      textAlign: 'center',
+      cursor: 'pointer',
+      boxShadow: active ? '0 0 24px rgba(255,255,255,.18)' : 'none',
+      opacity: revealed ? 1 : 0,
+      transform: revealed ? 'scale(1)' : 'scale(0.35)',
+      transition: 'opacity .5s ease, transform .5s ease, border-color .3s ease',
+    };
+    return h('div', { style: inner, onClick: () => data.onSelect(data.index) }, [
+      h('div', { style: { fontSize: 11, color: '#8a8a8a', letterSpacing: '.12em' } },
+        String(data.index + 1).padStart(2, '0')),
+      h('div', { style: { fontWeight: 700, color: '#f2f2f2', fontSize: 14, marginTop: 2 } },
+        data.label),
+    ]);
   }
 
-  function goTo(i) {
-    current = Math.max(0, Math.min(STEPS.length - 1, i));
-    stepEls.forEach((el, idx) => el.classList.toggle('active', idx === current));
-    progressBar.style.width = `${((current + 1) / STEPS.length) * 100}%`;
-    counter.textContent = `${current + 1} / ${STEPS.length}`;
-    prevBtn.disabled = current === 0;
-    nextBtn.disabled = current === STEPS.length - 1;
+  const nodeTypes = { flowNode: FlowNode };
 
-    const nodes = nodesGroup.querySelectorAll('.pipe-node');
-    const labels = nodesGroup.querySelectorAll('.pipe-label');
-    nodes.forEach((n, idx) => n.classList.toggle('lit', idx <= current));
-    labels.forEach((l, idx) => l.classList.toggle('lit', idx <= current));
+  function FlowApp() {
+    const [visible, setVisible] = React.useState(1);   // how many nodes revealed
+    const [focus, setFocus] = React.useState(0);       // which node is explained
+    const [playing, setPlaying] = React.useState(false);
 
-    const t = (current + 1) / STEPS.length;
-    line.classList.add('drawn');
-    line.style.strokeDashoffset = 4000 * (1 - t);
+    // Auto-play: reveal one node at a time.
+    React.useEffect(() => {
+      if (!playing) return;
+      if (visible >= STEPS.length) { setPlaying(false); return; }
+      const t = setInterval(() => {
+        setVisible(v => Math.min(STEPS.length, v + 1));
+        setFocus(f => Math.min(STEPS.length - 1, f + 1));
+      }, REDUCED ? 1 : 1500);
+      return () => clearInterval(t);
+    }, [playing, visible]);
+
+    const goTo = (i) => {
+      setFocus(Math.max(0, Math.min(STEPS.length - 1, i)));
+      setVisible(v => Math.max(v, i + 1));
+    };
+    const next = () => goTo(focus + 1);
+    const prev = () => { setFocus(f => Math.max(0, f - 1)); };
+    const togglePlay = () => setPlaying(p => !p);
+
+    const nodes = STEPS.map((s, i) => ({
+      id: `n${i}`,
+      type: 'flowNode',
+      position: { x: POS[i][0], y: POS[i][1] },
+      data: {
+        label: s.label,
+        index: i,
+        revealed: i < visible,
+        active: i === focus,
+        onSelect: goTo,
+      },
+    }));
+
+    const edges = STEPS.slice(0, -1).map((_, i) => ({
+      id: `e${i}`,
+      source: `n${i}`,
+      target: `n${i + 1}`,
+      markerEnd: { type: RF.MarkerType.ArrowClosed, color: '#666' },
+      style: {
+        stroke: '#666',
+        strokeWidth: 2,
+        opacity: i + 1 < visible ? 1 : 0,
+        transition: 'opacity .5s ease',
+      },
+    }));
+
+    const cur = STEPS[focus];
+
+    return h('div', { className: 'flow-root' }, [
+      h('div', { className: 'flow-toolbar' }, [
+        h('div', { className: 'flow-counter' },
+          `Step ${String(focus + 1).padStart(2, '0')} / ${STEPS.length} · ${cur.label}`),
+        h('div', { className: 'flow-btns' }, [
+          h('button', { className: 'btn', onClick: prev, disabled: focus === 0 }, '← Back'),
+          h('button', { className: 'btn btn-primary', onClick: togglePlay },
+            playing ? '⏸ Pause' : '▶ Play'),
+          h('button', { className: 'btn', onClick: () => { setPlaying(false); setFocus(0); setVisible(1); } },
+            '↺ Reset'),
+          h('button', { className: 'btn', onClick: next, disabled: focus === STEPS.length - 1 }, 'Next →'),
+        ]),
+      ]),
+
+      h(RF.ReactFlowProvider, null,
+        h('div', { className: 'flow-canvas' },
+          h(RF.ReactFlow, {
+            nodes,
+            edges,
+            nodeTypes,
+            fitView: true,
+            fitViewOptions: { padding: 0.2 },
+            proOptions: { hideAttribution: false },
+            nodesConnectable: false,
+            elementsSelectable: false,
+            minZoom: 0.4,
+          }, [
+            h(RF.Background, { color: '#2a2a2a', gap: 22 }),
+            h(RF.Controls, { showInteractive: false }),
+          ]))),
+
+      h('div', { className: 'flow-detail' }, [
+        h('div', { className: 'flow-detail-num' }, `STEP ${focus + 1} OF ${STEPS.length}`),
+        h('div', { className: 'flow-detail-title' }, cur.label),
+        h('p', null, cur.text),
+      ]),
+    ]);
   }
 
-  prevBtn.addEventListener('click', () => goTo(current - 1));
-  nextBtn.addEventListener('click', () => goTo(current + 1));
-  document.addEventListener('keydown', (e) => {
-    const inDetails = e.target.closest && e.target.closest('details');
-    if (e.key === 'ArrowRight' && !inDetails) goTo(current + 1);
-    if (e.key === 'ArrowLeft' && !inDetails) goTo(current - 1);
-  });
-
-  buildNodes();
-  goTo(0);
-}
+  ReactDOM.render(h(FlowApp), document.getElementById('flow-app'));
+})();
 
 // ── Interactive skill bar ─────────────────────────────────────────────────
 const chartScript = document.createElement('script');
