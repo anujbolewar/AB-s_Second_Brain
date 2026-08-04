@@ -13,21 +13,29 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const h = React.createElement;
 
   const STEPS = [
-    { label: 'Vault',        text: 'Raw markdown notes, organised into numbered folders — from daily scratchpads to permanent knowledge.' },
-    { label: 'Watcher',      text: 'watch_vault.sh watches for saved files (with a 3-second debounce) and triggers re-indexing automatically.' },
-    { label: 'Ingestion',    text: 'index_vault.py strips metadata and skips anything unchanged, using a content hash. Only new text moves forward.' },
-    { label: 'Chunking',     text: 'Text is split into ~200-word pieces with a small overlap, so each piece stays meaningful and fits the model.' },
-    { label: 'Embedding',    text: 'Each chunk becomes a number-vector that captures its meaning, computed locally with mxbai-embed-large.' },
-    { label: 'Vector DB',    text: 'Vectors are stored in a local ChromaDB index so similar chunks can be found instantly.' },
-    { label: 'Retrieval',    text: 'Your question is embedded the same way, then the closest matching chunks are pulled out.' },
-    { label: 'Synthesis',    text: 'The AI answers using only those chunks and must cite each source and its match score.' },
-    { label: 'Graph',        text: 'Related notes are auto-linked so you can see how your ideas connect.' },
+    { label: 'Vault',        brief: 'Markdown notes',          text: 'Raw markdown notes, organised into numbered folders — from daily scratchpads to permanent knowledge.' },
+    { label: 'Watcher',      brief: 'Detects file saves',      text: 'watch_vault.sh watches for saved files (with a 3-second debounce) and triggers re-indexing automatically.' },
+    { label: 'Ingestion',    brief: 'Filters unchanged',       text: 'index_vault.py strips metadata and skips anything unchanged, using a content hash. Only new text moves forward.' },
+    { label: 'Chunking',     brief: 'Splits into pieces',      text: 'Text is split into ~200-word pieces with a small overlap, so each piece stays meaningful and fits the model.' },
+    { label: 'Embedding',    brief: 'Turns text into vectors', text: 'Each chunk becomes a number-vector that captures its meaning, computed locally with mxbai-embed-large.' },
+    { label: 'Vector DB',    brief: 'Stores vectors',          text: 'Vectors are stored in a local ChromaDB index so similar chunks can be found instantly.' },
+    { label: 'Retrieval',    brief: 'Finds matches',           text: 'Your question is embedded the same way, then the closest matching chunks are pulled out.' },
+    { label: 'Synthesis',    brief: 'Answers with sources',    text: 'The AI answers using only those chunks and must cite each source and its match score.' },
+    { label: 'Graph',        brief: 'Links related notes',     text: 'Related notes are auto-linked so you can see how your ideas connect.' },
   ];
 
   // Serpentine layout: 5 on top, 4 below.
   const POS = [
-    [30, 20], [225, 20], [420, 20], [615, 20], [810, 20],
-    [810, 190], [615, 190], [420, 190], [225, 190],
+    [20, 20], [225, 20], [430, 20], [635, 20], [840, 20],
+    [840, 200], [635, 200], [430, 200], [225, 200],
+  ];
+
+  // Which source/target handle pair each edge uses.
+  // Top row (n0→n4): left→right. Vertical drop (n4→n5). Bottom row (n5→n8): right→left.
+  const HANDLES = [
+    ['sr', 'tl'], ['sr', 'tl'], ['sr', 'tl'], ['sr', 'tl'],
+    ['sb', 'tt'],
+    ['sl', 'tr'], ['sl', 'tr'], ['sl', 'tr'],
   ];
 
   function FlowNode({ data }) {
@@ -37,8 +45,8 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       background: active ? '#262626' : '#141414',
       border: active ? '1px solid #f2f2f2' : '1px solid rgba(255,255,255,.22)',
       borderRadius: 12,
-      padding: '10px 14px',
-      width: 150,
+      padding: '10px 12px',
+      width: 168,
       textAlign: 'center',
       cursor: 'pointer',
       boxShadow: active ? '0 0 24px rgba(255,255,255,.18)' : 'none',
@@ -46,11 +54,20 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       transform: revealed ? 'scale(1)' : 'scale(0.35)',
       transition: 'opacity .5s ease, transform .5s ease, border-color .3s ease',
     };
+    const handleStyle = { background: 'transparent', border: 'none', width: 0, height: 0, opacity: 0 };
     return h('div', { style: inner, onClick: () => data.onSelect(data.index) }, [
-      h('div', { style: { fontSize: 11, color: '#8a8a8a', letterSpacing: '.12em' } },
+      h('div', { style: { fontSize: 10, color: '#8a8a8a', letterSpacing: '.12em' } },
         String(data.index + 1).padStart(2, '0')),
-      h('div', { style: { fontWeight: 700, color: '#f2f2f2', fontSize: 14, marginTop: 2 } },
+      h('div', { style: { fontWeight: 700, color: '#f2f2f2', fontSize: 15, marginTop: 2 } },
         data.label),
+      h('div', { style: { fontSize: 11, color: '#9a9a9a', marginTop: 2, lineHeight: 1.3 } },
+        data.brief),
+      h(RF.Handle, { type: 'source', position: RF.Position.Right, id: 'sr', style: handleStyle }),
+      h(RF.Handle, { type: 'target', position: RF.Position.Left, id: 'tl', style: handleStyle }),
+      h(RF.Handle, { type: 'source', position: RF.Position.Bottom, id: 'sb', style: handleStyle }),
+      h(RF.Handle, { type: 'target', position: RF.Position.Top, id: 'tt', style: handleStyle }),
+      h(RF.Handle, { type: 'source', position: RF.Position.Left, id: 'sl', style: handleStyle }),
+      h(RF.Handle, { type: 'target', position: RF.Position.Right, id: 'tr', style: handleStyle }),
     ]);
   }
 
@@ -97,11 +114,14 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       id: `e${i}`,
       source: `n${i}`,
       target: `n${i + 1}`,
-      markerEnd: { type: RF.MarkerType.ArrowClosed, color: '#666' },
+      sourceHandle: HANDLES[i][0],
+      targetHandle: HANDLES[i][1],
+      markerEnd: { type: RF.MarkerType.ArrowClosed, color: '#ffffff' },
       style: {
-        stroke: '#666',
+        stroke: '#ffffff',
         strokeWidth: 2,
-        opacity: i + 1 < visible ? 1 : 0,
+        strokeDasharray: '7 6',
+        opacity: i < visible ? 1 : 0.18,
         transition: 'opacity .5s ease',
       },
     }));
@@ -137,7 +157,9 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           }, [
             h(RF.Background, { color: '#2a2a2a', gap: 22 }),
             h(RF.Controls, { showInteractive: false }),
-          ]))),
+          ]),
+          h('div', { className: 'flow-tip' },
+            `${cur.label} — ${cur.brief}`))),
 
       h('div', { className: 'flow-detail' }, [
         h('div', { className: 'flow-detail-num' }, `STEP ${focus + 1} OF ${STEPS.length}`),
@@ -149,46 +171,6 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   ReactDOM.render(h(FlowApp), document.getElementById('flow-app'));
 })();
-
-// ── Interactive skill bar ─────────────────────────────────────────────────
-const chartScript = document.createElement('script');
-chartScript.src = 'https://cdn.jsdelivr.net/npm/chart.js';
-chartScript.onload = renderChart;
-document.head.appendChild(chartScript);
-
-function renderChart() {
-  fetch('data/skill_matrix.json')
-    .then(r => r.json())
-    .then(data => {
-      const entries = Object.entries(data).sort((a, b) => b[1].score - a[1].score);
-      const labels = entries.map(([k]) => k);
-      const scores = entries.map(([, v]) => v.score);
-      const ctx = document.getElementById('skillChart');
-      if (!ctx) return;
-      new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels,
-          datasets: [{
-            label: 'Skill proficiency (0-5)',
-            data: scores,
-            backgroundColor: 'rgba(212,212,212,0.85)',
-            borderColor: 'rgba(255,255,255,0.6)',
-            borderWidth: 1,
-          }],
-        },
-        options: {
-          responsive: true,
-          plugins: { legend: { display: false } },
-          scales: {
-            y: { beginAtZero: true, max: 5, grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: '#9a9a9a' } },
-            x: { grid: { display: false }, ticks: { color: '#d4d4d4' } },
-          },
-        },
-      });
-    })
-    .catch(err => console.error('Failed to load skill matrix', err));
-}
 
 // ── Evaluation results (plain labels) ─────────────────────────────────────
 fetch('data/eval_results.json')
@@ -229,3 +211,65 @@ if (document.readyState === 'loading') {
   renderKaTeX();
 }
 window.addEventListener('load', renderKaTeX);
+
+// ── Image lightbox (zoom on click) ────────────────────────────────────────
+(function initLightbox() {
+  const lb = document.getElementById('lightbox');
+  const img = document.getElementById('lightbox-img');
+  if (!lb || !img) return;
+
+  let scale = 1;
+  const MIN = 0.5;
+  const MAX = 8;
+
+  const apply = () => {
+    img.style.transform = `scale(${scale})`;
+  };
+
+  const open = (src) => {
+    scale = 1;
+    img.src = src;
+    img.style.transform = 'scale(1)';
+    lb.classList.add('open');
+    lb.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  };
+
+  const close = () => {
+    lb.classList.remove('open');
+    lb.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  };
+
+  document.querySelectorAll('.gallery img').forEach((el) => {
+    el.style.cursor = 'zoom-in';
+    el.addEventListener('click', () => open(el.src));
+  });
+
+  lb.addEventListener('click', (e) => {
+    if (e.target === lb || e.target.classList.contains('lightbox-close')) close();
+  });
+
+  lb.querySelectorAll('.lightbox-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      scale += btn.dataset.zoom === 'in' ? 0.5 : -0.5;
+      scale = Math.max(MIN, Math.min(MAX, scale));
+      apply();
+    });
+  });
+
+  lb.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    scale += e.deltaY < 0 ? 0.25 : -0.25;
+    scale = Math.max(MIN, Math.min(MAX, scale));
+    apply();
+  }, { passive: false });
+
+  document.addEventListener('keydown', (e) => {
+    if (!lb.classList.contains('open')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === '+' || e.key === '=') { scale = Math.min(MAX, scale + 0.5); apply(); }
+    if (e.key === '-') { scale = Math.max(MIN, scale - 0.5); apply(); }
+  });
+})();
