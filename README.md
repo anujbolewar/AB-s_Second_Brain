@@ -2,6 +2,15 @@
 
 I needed a way to query my own markdown notes from Claude Desktop without sending my personal data to a cloud vector database. This is a local-first semantic retrieval system that chunks, embeds, and indexes my Obsidian vault entirely on my machine, exposing it to Claude via the Model Context Protocol (MCP).
 
+> **Documentation site:** [anujbolewar.github.io/AB-s_Second_Brain](https://anujbolewar.github.io/AB-s_Second_Brain) — interactive architecture walkthrough, skill-matrix charts, scientific diagrams, and retrieval evaluation metrics (GitHub Pages, auto-deployed on push to `main`).
+
+## Documentation tooling
+
+- `docs/` — static GitHub Pages site (HTML/CSS/JS, KaTeX, Chart.js).
+- `scripts/generate_matrix_graphs.py` — renders skill-matrix charts from `#skill:` tags in a vault (default: `demo_vault/`).
+- `scripts/generate_diagrams.py` — renders architecture, chunking, threshold, and PR-curve diagrams.
+- `scripts/evaluate_retrieval.py` — computes Precision@k, Recall@k, MRR, NDCG@k, MAP on a golden query set.
+
 ## How it works
 
 The system is a background pipeline that watches a local directory of markdown files. When I save a note, it strips the frontmatter, chunks the text, and calculates a stable SHA-256 hash to skip unchanged content. New chunks are passed to a local Ollama instance for embedding and stored in a persistent ChromaDB index. Claude Desktop connects to this index over an MCP stdio pipe, intercepting queries before they hit the foundation model. If a semantic match is found, Claude synthesizes an answer and cites the specific chunk and similarity score.

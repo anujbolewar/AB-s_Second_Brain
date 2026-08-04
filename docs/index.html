@@ -2,65 +2,220 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Second Brain – Local Semantic Knowledge Base</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
-  <header class="container">
+  <header class="container hero">
     <h1>Second Brain – Local Semantic Knowledge Base</h1>
-    <p>A personal, offline‑first retrieval system for markdown notes.</p>
+    <p>A personal, offline‑first retrieval system for markdown notes. Powered by Ollama embeddings, ChromaDB vectors, and the Model Context Protocol.</p>
+    <p class="badges">
+      <span class="badge">Local‑first</span>
+      <span class="badge">MCP</span>
+      <span class="badge">RAG</span>
+      <span class="badge">Vector Search</span>
+    </p>
   </header>
 
-  <section class="container">
-    <h2>Architecture</h2>
-    <figure>
-      <img src="assets/arch.jpeg" alt="Overall architecture diagram">
-      <figcaption>Figure 1 – System components and data flow.</figcaption>
-    </figure>
+  <nav class="container toc">
+    <a href="#walkthrough">Walkthrough</a>
+    <a href="#matrix">Skill Matrix</a>
+    <a href="#diagrams">Scientific Diagrams</a>
+    <a href="#methodology">Methodology &amp; Proofs</a>
+    <a href="#eval">Evaluation</a>
+  </nav>
+
+  <!-- ── Interactive walkthrough ─────────────────────────────────────────── -->
+  <section id="walkthrough" class="container">
+    <h2>Architecture Walkthrough</h2>
+    <p class="lede">Unfold the pipeline step by step. Use <strong>Next / Back</strong>, the arrow keys, or click the numbered steps below.</p>
+
+    <div class="wt-stage">
+      <div class="wt-progress"><div class="wt-progress-bar"></div></div>
+
+      <svg class="pipeline" viewBox="0 0 900 150" role="img" aria-label="Nine-step pipeline diagram">
+        <line id="pipe-line" class="pipe-line" x1="50" y1="75" x2="850" y2="75"></line>
+        <g id="nodes"></g>
+      </svg>
+
+      <div id="steps">
+        <article class="step active">
+          <h3>1 · Vault</h3>
+          <p>Raw markdown organized into seven numbered directories (<code>00-Core</code> … <code>06-AI-Memory</code>). This layout dictates how knowledge moves from scratchpad to permanent memory.</p>
+          <pre><code>~/Second-Brain/
+├── 00-Core/        # configs, templates, system prompt
+├── 01-Projects/    # active, scoped work
+├── 02-Knowledge/   # permanent reference facts
+└── …</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>2 · Watcher</h3>
+          <p><code>watch_vault.sh</code> wraps <code>inotifywait</code> with a 3‑second debounce so rapid saves don’t hammer the embedding model. Reacts to <code>close_write</code> and <code>moved_to</code> events on <code>.md</code> files.</p>
+          <pre><code>inotifywait --recursive --monitor \
+  --event close_write,moved_to \
+  --include '\.md$' "$VAULT_DIR"</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>3 · Ingestion</h3>
+          <p><code>index_vault.py</code> strips YAML front‑matter and computes a stable SHA‑256 chunk ID so unchanged content is skipped on re‑index. Only new chunks move forward.</p>
+          <pre><code>cid = sha256(f"{source}::{idx}::{text[:64]}")[:32]
+if cid in collection: continue</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>4 · Chunking</h3>
+          <p>Body text is split into 200‑word windows with a 20‑word overlap, keeping every chunk inside the embedding model’s 512‑token context.</p>
+          <pre><code>start = 0
+while start &lt; len(words):
+    end = start + 200
+    chunk = words[start:end]     # 20-word overlap
+    start = end - 20</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>5 · Embedding</h3>
+          <p>Each chunk is sent to the local Ollama model <code>mxbai-embed-large</code>, producing a 1024‑dimensional vector. Nothing leaves the machine.</p>
+          <pre><code>ollama.embeddings(model="mxbai-embed-large",
+                  prompt=chunk)["embedding"]</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>6 · Vector store</h3>
+          <p>Vectors are upserted into a persistent ChromaDB collection (<code>second_brain</code>) backed by SQLite and an HNSW index using cosine distance.</p>
+          <pre><code>collection.upsert(
+  ids=[cid], embeddings=[vector],
+  documents=[text], metadatas={source, chunk_index})</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>7 · Retrieval</h3>
+          <p><code>retrieve.py</code> embeds the query, then runs a top‑k nearest‑neighbour search. <code>chroma-mcp</code> exposes the same index to Claude Desktop over an MCP stdio pipe.</p>
+          <pre><code>results = collection.query(
+  query_embeddings=[q_emb], n_results=k,
+  include=["documents", "metadatas", "distances"])</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>8 · Synthesis</h3>
+          <p>A retrieval‑first system prompt forces Claude to query the database and cite specific chunk similarity scores before relying on its own weights — reducing hallucination.</p>
+          <pre><code>"Answer only from the retrieved chunks.
+ Cite the source and similarity score for every claim."</code></pre>
+        </article>
+
+        <article class="step">
+          <h3>9 · Semantic graph</h3>
+          <p><code>gen_semantic_links.py</code> averages per‑file vectors, computes pairwise cosine similarity, and injects <code>[[wikilinks]]</code> into front‑matter so related notes light up in Obsidian Graph View.</p>
+          <pre><code>sim = cosine_similarity(avg_a, avg_b)
+if sim &gt;= threshold: inject_wikilink(a, b)</code></pre>
+        </article>
+      </div>
+
+      <div class="wt-controls">
+        <button id="prev-step" class="btn">← Back</button>
+        <span id="step-counter">1 / 9</span>
+        <button id="next-step" class="btn btn-primary">Next →</button>
+      </div>
+    </div>
   </section>
 
-  <section class="container">
-    <h2>How It Works</h2>
-    <ol>
-      <li><strong>Watcher</strong> – <code>watch_vault.sh</code> detects file changes via <code>inotifywait</code>.</li>
-      <li><strong>Chunker</strong> – <code>index_vault.py</code> reads markdown, strips front‑matter, splits into overlapping word‑chunks.</li>
-      <li><strong>Embedding</strong> – Each chunk is sent to the local Ollama model <code>mxbai‑embed‑large</code> to obtain a 1024‑dim vector.</li>
-      <li><strong>Vector store</strong> – Vectors are upserted into a persistent ChromaDB collection (<code>.indexes/chroma</code>).</li>
-      <li><strong>Query service</strong> – <code>retrieve.py</code> obtains an embedding for the user query, performs a cosine‑similarity nearest‑neighbour search, and returns the top‑k matching chunks.</li>
-      <li><strong>Semantic graph</strong> – <code>gen_semantic_links.py</code> averages per‑file embeddings, computes pairwise cosine similarity, and injects Obsidian wikilinks into front‑matter for visual graphing.</li>
-    </ol>
-  </section>
-
-  <section class="container">
+  <!-- ── Skill matrix ───────────────────────────────────────────────────── -->
+  <section id="matrix" class="container">
     <h2>Resume Skill Matrix</h2>
-    <p>The matrix aggregates skill tags you embed in your notes (e.g. <code>#skill:Python:5</code>) and produces a weighted score for each skill.</p>
-    <canvas id="skillChart" width="800" height="400"></canvas>
+    <p class="lede">The matrix aggregates <code>#skill:&lt;name&gt;[:&lt;level&gt;]</code> tags across the vault and scores each skill as the mean of its levels (0–5 scale).</p>
 
-    <pre><code># Pseudocode for matrix generation
-for each markdown file in vault:
-    extract tags matching `#skill:&lt;name&gt;[:&lt;level&gt;]`
-    level = int(level) if provided else 1
-    accum[name] += level
-    count[name] += 1
+    <div class="gallery">
+      <figure>
+        <img src="assets/matrix/bar.svg" alt="Skill proficiency bar chart">
+        <figcaption>Skill scores (mean level) — top skills of the vault.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/matrix/heatmap.svg" alt="Skill proficiency heatmap">
+        <figcaption>Skills × proficiency buckets heatmap.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/matrix/radar.svg" alt="Top skills radar chart">
+        <figcaption>Radar profile of the top‑8 skills.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/matrix/corpus_similarity.svg" alt="Note similarity matrix">
+        <figcaption>Pairwise cosine similarity between vault notes.</figcaption>
+      </figure>
+    </div>
 
-# Formula (average proficiency)
-score[name] = accum[name] / count[name]   # 0 – 5 scale
-    </code></pre>
+    <canvas id="skillChart" width="800" height="400" aria-label="Interactive skill bar chart"></canvas>
+  </section>
 
-    <p>Exported JSON (<code>data/skill_matrix.json</code>) looks like:</p>
-    <pre><code>{
-  "Python": { "count": 12, "total": 48, "score": 4.0 },
-  "Docker": { "count": 5,  "total": 20, "score": 4.0 },
-  "SQL":    { "count": 8,  "total": 32, "score": 4.0 }
-}
-    </code></pre>
+  <!-- ── Scientific diagrams ────────────────────────────────────────────── -->
+  <section id="diagrams" class="container">
+    <h2>Scientific Diagrams</h2>
+    <p class="lede">Every diagram below is generated programmatically from the real code paths, so it stays accurate to the implementation.</p>
+    <div class="gallery">
+      <figure>
+        <img src="assets/diagrams/architecture.svg" alt="Architecture diagram">
+        <figcaption>System architecture: write path and read path.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/diagrams/chunking.svg" alt="Chunking illustration">
+        <figcaption>Word‑window chunking with 20‑word overlap.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/diagrams/threshold.svg" alt="Similarity threshold curve">
+        <figcaption>Similarity distribution and retrieval threshold.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/diagrams/pr_curve.svg" alt="Precision-recall curve">
+        <figcaption>Precision‑recall curve from the evaluation set.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ── Methodology & proofs ───────────────────────────────────────────── -->
+  <section id="methodology" class="container">
+    <h2>Methodology &amp; Proofs</h2>
+    <p class="lede">The math behind retrieval, with worked numerical examples from the committed demo vault.</p>
+
+    <h3>Cosine similarity</h3>
+    <p>The embedding model projects each chunk into a 1024‑dimensional space. Retrieval ranks chunks by cosine similarity to the query vector:</p>
+    <div class="formula">$$ \text{sim}(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\|\mathbf{a}\| \cdot \|\mathbf{b}\|} $$</div>
+    <p><strong>Worked example</strong> — a=(1, 2), b=(3, 4): <span class="katex-inline">$$ \frac{1\!\cdot\!3 + 2\!\cdot\!4}{\sqrt{1^2+2^2}\sqrt{3^2+4^2}} = \frac{11}{\sqrt{5}\sqrt{25}} = \frac{11}{11.18} \approx 0.983 $$</span> Near‑parallel vectors → relevant result.</p>
+
+    <h3>Reciprocal Rank Fusion (RRF)</h3>
+    <p>Hybrid retrieval fuses a dense and a sparse (BM25) ranking. RRF is score‑scale‑invariant:</p>
+    <div class="formula">$$ \text{RRF}(d) = \sum_{r \in \mathcal{R}} \frac{1}{k + \text{rank}_r(d)}, \quad k = 60 $$</div>
+    <p><strong>Worked example</strong> — document ranked #1 by dense and #3 by sparse: <span class="katex-inline">$$ \frac{1}{61} + \frac{1}{63} \approx 0.0164 + 0.0159 = 0.0323 $$</span> A doc ranked #2 by both scores higher: <span class="katex-inline">$$ \frac{2}{62} = 0.0323 $$</span> — RRF rewards consistently high ranks.</p>
+
+    <h3>Mean Reciprocal Rank (MRR)</h3>
+    <p>Measures how high the first relevant result appears, averaged over queries:</p>
+    <div class="formula">$$ \text{MRR} = \frac{1}{|Q|} \sum_{q=1}^{|Q|} \frac{1}{\text{rank}_q} $$</div>
+
+    <h3>NDCG@k</h3>
+    <p>Rewards relevant results appearing early, discounted by their position:</p>
+    <div class="formula">$$ \text{NDCG@k} = \frac{\text{DCG@k}}{\text{IDCG@k}}, \quad \text{DCG@k} = \sum_{i=1}^{k} \frac{\text{rel}_i}{\log_2(i+1)} $$</div>
+
+    <h3>Hallucination guard</h3>
+    <p>Answers are only synthesized from chunks whose similarity exceeds a threshold <em>τ</em>; otherwise the system abstains (<em>“no grounded answer found”</em>). This bounds the risk of unsupported claims by construction.</p>
+  </section>
+
+  <!-- ── Evaluation ─────────────────────────────────────────────────────── -->
+  <section id="eval" class="container">
+    <h2>Evaluation</h2>
+    <p class="lede">Metrics computed on a golden set of query → expected-source pairs. Run <code>python3 scripts/evaluate_retrieval.py</code> to regenerate.</p>
+    <div id="eval-results" class="eval-grid">
+      <p>Loading evaluation results…</p>
+    </div>
   </section>
 
   <footer class="container">
     <p>© 2026 Anuj Bolewar • <a href="https://github.com/anujbolewar/AB-s_Second_Brain">GitHub repo</a></p>
   </footer>
 
-  <button id="theme-toggle"></button>
+  <button id="theme-toggle" aria-label="Toggle dark/light theme"></button>
 
   <script src="script.js"></script>
 </body>

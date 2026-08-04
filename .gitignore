@@ -6,6 +6,12 @@
 05-Daily/
 06-AI-Memory/
 
+# ...but keep the committed demo vault
+!demo_vault/
+demo_vault/*
+!demo_vault/**/
+!demo_vault/**/*.md
+
 # Exclude system data
 .indexes/
 embeddings/

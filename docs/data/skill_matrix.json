@@ -1,5 +1,67 @@
 {
-  "Python": { "count": 12, "total": 48, "score": 4.0 },
-  "Docker": { "count": 5, "total": 20, "score": 4.0 },
-  "SQL": { "count": 8, "total": 32, "score": 4.0 }
+  "Embeddings": {
+    "count": 1,
+    "total": 5,
+    "score": 5.0
+  },
+  "MCP": {
+    "count": 1,
+    "total": 5,
+    "score": 5.0
+  },
+  "Python": {
+    "count": 2,
+    "total": 9,
+    "score": 4.5
+  },
+  "VectorSearch": {
+    "count": 2,
+    "total": 9,
+    "score": 4.5
+  },
+  "ChromaDB": {
+    "count": 1,
+    "total": 4,
+    "score": 4.0
+  },
+  "Linux": {
+    "count": 1,
+    "total": 4,
+    "score": 4.0
+  },
+  "Mathematics": {
+    "count": 1,
+    "total": 4,
+    "score": 4.0
+  },
+  "NLP": {
+    "count": 1,
+    "total": 4,
+    "score": 4.0
+  },
+  "Ollama": {
+    "count": 1,
+    "total": 4,
+    "score": 4.0
+  },
+  "Bash": {
+    "count": 1,
+    "total": 3,
+    "score": 3.0
+  },
+  "ClaudeDesktop": {
+    "count": 1,
+    "total": 3,
+    "score": 3.0
+  },
+  "Docker": {
+    "count": 1,
+    "total": 2,
+    "score": 2.0
+  },
+  "Go": {
+    "count": 1,
+    "total": 2,
+    "score": 2.0
+  }
 }
