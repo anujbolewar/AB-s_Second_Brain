@@ -133,12 +133,12 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         h('div', { className: 'flow-counter' },
           `Step ${String(focus + 1).padStart(2, '0')} / ${STEPS.length} · ${cur.label}`),
         h('div', { className: 'flow-btns' }, [
-          h('button', { className: 'btn', onClick: prev, disabled: focus === 0 }, '← Back'),
+          h('button', { className: 'btn', onClick: prev, disabled: focus === 0 }, 'Back'),
           h('button', { className: 'btn btn-primary', onClick: togglePlay },
-            playing ? '⏸ Pause' : '▶ Play'),
+            playing ? 'Pause' : 'Play'),
           h('button', { className: 'btn', onClick: () => { setPlaying(false); setFocus(0); setVisible(1); } },
-            '↺ Reset'),
-          h('button', { className: 'btn', onClick: next, disabled: focus === STEPS.length - 1 }, 'Next →'),
+            'Reset'),
+          h('button', { className: 'btn', onClick: next, disabled: focus === STEPS.length - 1 }, 'Next'),
         ]),
       ]),
 
