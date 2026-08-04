@@ -3,219 +3,277 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Second Brain – Local Semantic Knowledge Base</title>
+  <title>Second Brain – Your Private AI Memory</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
+
+  <!-- ── Overview ─────────────────────────────────────────────────────────── -->
   <header class="container hero">
-    <h1>Second Brain – Local Semantic Knowledge Base</h1>
-    <p>A personal, offline‑first retrieval system for markdown notes. Powered by Ollama embeddings, ChromaDB vectors, and the Model Context Protocol.</p>
-    <p class="badges">
-      <span class="badge">Local‑first</span>
-      <span class="badge">MCP</span>
-      <span class="badge">RAG</span>
-      <span class="badge">Vector Search</span>
-    </p>
+    <p class="kicker">Local · Private · Accurate</p>
+    <h1>Your Private Second Brain for AI</h1>
+    <p>An AI assistant that actually remembers <em>your</em> notes — finds the right one, answers only from it, shows you the source, and says “I don’t know” instead of making things up.</p>
+    <a class="cta" href="#why">See how it helps you ↓</a>
   </header>
 
-  <nav class="container toc">
-    <a href="#walkthrough">Walkthrough</a>
-    <a href="#matrix">Skill Matrix</a>
-    <a href="#diagrams">Scientific Diagrams</a>
-    <a href="#methodology">Methodology &amp; Proofs</a>
-    <a href="#eval">Evaluation</a>
-  </nav>
+  <!-- ── How it works (simple) ────────────────────────────────────────────── -->
+  <section id="why" class="container">
+    <h2><span class="idx">01</span> What it does</h2>
+    <p class="lede">Every AI assistant forgets your stuff. This one doesn’t. In three steps:</p>
 
-  <!-- ── Interactive walkthrough ─────────────────────────────────────────── -->
-  <section id="walkthrough" class="container">
-    <h2>Architecture Walkthrough</h2>
-    <p class="lede">Unfold the pipeline step by step. Use <strong>Next / Back</strong>, the arrow keys, or click the numbered steps below.</p>
-
-    <div class="wt-stage">
-      <div class="wt-progress"><div class="wt-progress-bar"></div></div>
-
-      <svg class="pipeline" viewBox="0 0 900 150" role="img" aria-label="Nine-step pipeline diagram">
-        <line id="pipe-line" class="pipe-line" x1="50" y1="75" x2="850" y2="75"></line>
-        <g id="nodes"></g>
-      </svg>
-
-      <div id="steps">
-        <article class="step active">
-          <h3>1 · Vault</h3>
-          <p>Raw markdown organized into seven numbered directories (<code>00-Core</code> … <code>06-AI-Memory</code>). This layout dictates how knowledge moves from scratchpad to permanent memory.</p>
-          <pre><code>~/Second-Brain/
-├── 00-Core/        # configs, templates, system prompt
-├── 01-Projects/    # active, scoped work
-├── 02-Knowledge/   # permanent reference facts
-└── …</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>2 · Watcher</h3>
-          <p><code>watch_vault.sh</code> wraps <code>inotifywait</code> with a 3‑second debounce so rapid saves don’t hammer the embedding model. Reacts to <code>close_write</code> and <code>moved_to</code> events on <code>.md</code> files.</p>
-          <pre><code>inotifywait --recursive --monitor \
-  --event close_write,moved_to \
-  --include '\.md$' "$VAULT_DIR"</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>3 · Ingestion</h3>
-          <p><code>index_vault.py</code> strips YAML front‑matter and computes a stable SHA‑256 chunk ID so unchanged content is skipped on re‑index. Only new chunks move forward.</p>
-          <pre><code>cid = sha256(f"{source}::{idx}::{text[:64]}")[:32]
-if cid in collection: continue</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>4 · Chunking</h3>
-          <p>Body text is split into 200‑word windows with a 20‑word overlap, keeping every chunk inside the embedding model’s 512‑token context.</p>
-          <pre><code>start = 0
-while start &lt; len(words):
-    end = start + 200
-    chunk = words[start:end]     # 20-word overlap
-    start = end - 20</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>5 · Embedding</h3>
-          <p>Each chunk is sent to the local Ollama model <code>mxbai-embed-large</code>, producing a 1024‑dimensional vector. Nothing leaves the machine.</p>
-          <pre><code>ollama.embeddings(model="mxbai-embed-large",
-                  prompt=chunk)["embedding"]</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>6 · Vector store</h3>
-          <p>Vectors are upserted into a persistent ChromaDB collection (<code>second_brain</code>) backed by SQLite and an HNSW index using cosine distance.</p>
-          <pre><code>collection.upsert(
-  ids=[cid], embeddings=[vector],
-  documents=[text], metadatas={source, chunk_index})</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>7 · Retrieval</h3>
-          <p><code>retrieve.py</code> embeds the query, then runs a top‑k nearest‑neighbour search. <code>chroma-mcp</code> exposes the same index to Claude Desktop over an MCP stdio pipe.</p>
-          <pre><code>results = collection.query(
-  query_embeddings=[q_emb], n_results=k,
-  include=["documents", "metadatas", "distances"])</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>8 · Synthesis</h3>
-          <p>A retrieval‑first system prompt forces Claude to query the database and cite specific chunk similarity scores before relying on its own weights — reducing hallucination.</p>
-          <pre><code>"Answer only from the retrieved chunks.
- Cite the source and similarity score for every claim."</code></pre>
-        </article>
-
-        <article class="step">
-          <h3>9 · Semantic graph</h3>
-          <p><code>gen_semantic_links.py</code> averages per‑file vectors, computes pairwise cosine similarity, and injects <code>[[wikilinks]]</code> into front‑matter so related notes light up in Obsidian Graph View.</p>
-          <pre><code>sim = cosine_similarity(avg_a, avg_b)
-if sim &gt;= threshold: inject_wikilink(a, b)</code></pre>
-        </article>
+    <div class="flow">
+      <div class="flow-step">
+        <span class="num">Step 1</span>
+        <h3>Index your notes</h3>
+        <p>Your markdown notes are read and organised into a private search index — all on your own machine, nothing leaves it.</p>
       </div>
-
-      <div class="wt-controls">
-        <button id="prev-step" class="btn">← Back</button>
-        <span id="step-counter">1 / 9</span>
-        <button id="next-step" class="btn btn-primary">Next →</button>
+      <div class="flow-step">
+        <span class="num">Step 2</span>
+        <h3>Find the right note</h3>
+        <p>When you ask a question, the system picks the few notes that are actually about it — not every note you own.</p>
+      </div>
+      <div class="flow-step">
+        <span class="num">Step 3</span>
+        <h3>Answer from your notes</h3>
+        <p>The AI answers only from those notes and shows its source. If nothing matches well enough, it says “I don’t know”.</p>
       </div>
     </div>
   </section>
 
-  <!-- ── Skill matrix ───────────────────────────────────────────────────── -->
+  <!-- ── Benefits ─────────────────────────────────────────────────────────── -->
+  <section class="container">
+    <h2><span class="idx">02</span> Why it matters</h2>
+
+    <div class="benefits">
+      <!-- Token savings -->
+      <div class="benefit">
+        <h3>💸 Costs less — it reads less</h3>
+        <p>AI is billed per “token” (roughly, per word it reads). Most AI tools paste <em>everything</em> into the conversation. This system only sends the few notes that match your question.</p>
+        <div class="example">
+          <p class="label">Real example</p>
+          <p>You have <strong>1,000 notes</strong>. You ask a question. Only the <strong>3 most relevant</strong> notes are sent to the AI. That’s <strong>~99% less text</strong> — cheaper and much faster answers.</p>
+        </div>
+        <details class="read-more">
+          <summary>Read more — how we reduce tokens</summary>
+          <div class="body">
+            <div class="explain">
+              <div class="row"><span class="tag">What</span><span class="txt">“Embedding” turns text into a list of numbers that capture its meaning, so notes can be compared by <em>meaning</em>, not just keywords.</span></div>
+              <div class="row"><span class="tag">Where</span><span class="txt">Used while <em>indexing</em> (step 1) and <em>searching</em> (step 2) to find only the relevant notes.</span></div>
+              <div class="row"><span class="tag">Why</span><span class="txt">So the AI never reads your whole vault — only the small relevant slice — cutting tokens by ~99%.</span></div>
+            </div>
+            <p>Notes are split into small chunks (about 200 words each) so the AI can retrieve exactly the piece it needs, and unchanged notes are skipped on re-index so we don’t re-process them again.</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Hallucination -->
+      <div class="benefit">
+        <h3>🛡️ No more made-up answers</h3>
+        <p>Generic AI can “hallucinate” — confidently invent answers when it doesn’t know. This system forces the AI to answer <em>only from your notes</em> and to show its source and a match score.</p>
+        <div class="example">
+          <p class="label">Real example</p>
+          <p><em>Before:</em> “Your last project used a cloud database.” ❌ (invented)<br>
+          <em>After:</em> “Your last project used a <strong>local</strong> database. <span class="why">Source:</span> <code>local-retrieval-pipeline.md</code> · <span class="why">match 0.96</span>.” ✅ (true, with proof)</p>
+        </div>
+        <details class="read-more">
+          <summary>Read more — how we stop hallucination</summary>
+          <div class="body">
+            <div class="explain">
+              <div class="row"><span class="tag">What</span><span class="txt">“Similarity score” tells us how close a note is to your question — 1 means identical, 0 means unrelated.</span></div>
+              <div class="row"><span class="tag">Where</span><span class="txt">Used in step 3 when deciding which notes the AI is allowed to answer from.</span></div>
+              <div class="row"><span class="tag">Why</span><span class="txt">If no note scores above the threshold, the AI must abstain (“I don’t know”) instead of guessing.</span></div>
+            </div>
+            <p>Two rules enforce this: the system prompt says “answer only from the retrieved chunks and cite the source”, and a similarity threshold means low-confidence questions are refused rather than invented.</p>
+            <div class="formula">$$ \text{answer allowed} \iff \max_{d} \text{sim}(\text{query}, d) \ge \tau $$</div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Accuracy -->
+      <div class="benefit">
+        <h3>🎯 Answers grounded in your real notes</h3>
+        <p>Because answers are built from your own notes instead of the AI’s guesses, they match what <em>you</em> actually wrote — and we measure that accuracy so you can trust it.</p>
+        <div class="example">
+          <p class="label">Real example (measured on our demo vault)</p>
+          <p>The right note is the <strong>top result 75%</strong> of the time, and the right note is <strong>always found</strong> within the top 5 (100% recall).</p>
+        </div>
+        <details class="read-more">
+          <summary>Read more — how we measure accuracy</summary>
+          <div class="body">
+            <div class="explain">
+              <div class="row"><span class="tag">What</span><span class="txt">We test the system with real questions where we already know the correct note, then measure how often it finds it.</span></div>
+              <div class="row"><span class="tag">Where</span><span class="txt">Run <code>python3 scripts/evaluate_retrieval.py</code> to regenerate the numbers on your own notes.</span></div>
+              <div class="row"><span class="tag">Why</span><span class="txt">Numbers you can see beat promises — you can watch accuracy improve as you refine your notes.</span></div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Skill matrix ────────────────────────────────────────────────────── -->
   <section id="matrix" class="container">
-    <h2>Resume Skill Matrix</h2>
-    <p class="lede">The matrix aggregates <code>#skill:&lt;name&gt;[:&lt;level&gt;]</code> tags across the vault and scores each skill as the mean of its levels (0–5 scale).</p>
+    <h2><span class="idx">03</span> What your brain knows best</h2>
+    <p class="lede">The skill matrix is a simple side‑effect: if you tag skills in your notes (like <code>#skill:Python:5</code>), the system can show a chart of what you know best.</p>
 
     <div class="gallery">
       <figure>
-        <img src="assets/matrix/bar.svg" alt="Skill proficiency bar chart">
-        <figcaption>Skill scores (mean level) — top skills of the vault.</figcaption>
+        <div class="img-wrap"><img src="assets/matrix/bar.svg" alt="Skill proficiency bar chart"></div>
+        <figcaption>Top skills, ranked by average proficiency (0–5).</figcaption>
       </figure>
       <figure>
-        <img src="assets/matrix/heatmap.svg" alt="Skill proficiency heatmap">
-        <figcaption>Skills × proficiency buckets heatmap.</figcaption>
+        <div class="img-wrap"><img src="assets/matrix/radar.svg" alt="Top skills radar chart"></div>
+        <figcaption>The same top skills as a radar profile.</figcaption>
       </figure>
       <figure>
-        <img src="assets/matrix/radar.svg" alt="Top skills radar chart">
-        <figcaption>Radar profile of the top‑8 skills.</figcaption>
+        <div class="img-wrap"><img src="assets/matrix/heatmap.svg" alt="Skill proficiency heatmap"></div>
+        <figcaption>Each skill’s score at a glance.</figcaption>
       </figure>
       <figure>
-        <img src="assets/matrix/corpus_similarity.svg" alt="Note similarity matrix">
-        <figcaption>Pairwise cosine similarity between vault notes.</figcaption>
+        <div class="img-wrap"><img src="assets/matrix/corpus_similarity.svg" alt="Note similarity matrix"></div>
+        <figcaption>Which notes are related to each other (1 = very related).</figcaption>
       </figure>
     </div>
 
-    <canvas id="skillChart" width="800" height="400" aria-label="Interactive skill bar chart"></canvas>
+    <canvas id="skillChart" aria-label="Interactive skill bar chart"></canvas>
   </section>
 
-  <!-- ── Scientific diagrams ────────────────────────────────────────────── -->
+  <!-- ── Diagrams ─────────────────────────────────────────────────────────── -->
   <section id="diagrams" class="container">
-    <h2>Scientific Diagrams</h2>
-    <p class="lede">Every diagram below is generated programmatically from the real code paths, so it stays accurate to the implementation.</p>
+    <h2><span class="idx">04</span> How the machine works</h2>
+    <p class="lede">Diagrams for the curious — each generated from the actual code so it always reflects reality.</p>
+
     <div class="gallery">
       <figure>
-        <img src="assets/diagrams/architecture.svg" alt="Architecture diagram">
-        <figcaption>System architecture: write path and read path.</figcaption>
+        <div class="img-wrap"><img src="assets/diagrams/architecture.svg" alt="Architecture diagram"></div>
+        <figcaption>Write path: your notes get indexed. Read path: your question finds them.</figcaption>
       </figure>
       <figure>
-        <img src="assets/diagrams/chunking.svg" alt="Chunking illustration">
-        <figcaption>Word‑window chunking with 20‑word overlap.</figcaption>
+        <div class="img-wrap"><img src="assets/diagrams/chunking.svg" alt="Chunking illustration"></div>
+        <figcaption>Notes are cut into small overlapping pieces so the right part can be found.</figcaption>
       </figure>
       <figure>
-        <img src="assets/diagrams/threshold.svg" alt="Similarity threshold curve">
-        <figcaption>Similarity distribution and retrieval threshold.</figcaption>
+        <div class="img-wrap"><img src="assets/diagrams/threshold.svg" alt="Similarity threshold curve"></div>
+        <figcaption>The threshold separates trustworthy matches from noise.</figcaption>
       </figure>
       <figure>
-        <img src="assets/diagrams/pr_curve.svg" alt="Precision-recall curve">
-        <figcaption>Precision‑recall curve from the evaluation set.</figcaption>
+        <div class="img-wrap"><img src="assets/diagrams/pr_curve.svg" alt="Precision-recall curve"></div>
+        <figcaption>Precision‑recall curve from the evaluation run.</figcaption>
       </figure>
     </div>
+
+    <details class="read-more">
+      <summary>Read more — the full 9‑step walkthrough</summary>
+      <div class="body">
+        <div class="wt-stage">
+          <div class="wt-progress"><div class="wt-progress-bar"></div></div>
+          <svg class="pipeline" viewBox="0 0 900 150" role="img" aria-label="Nine-step pipeline diagram">
+            <line id="pipe-line" class="pipe-line" x1="50" y1="75" x2="850" y2="75"></line>
+            <g id="nodes"></g>
+          </svg>
+          <div id="steps">
+            <article class="step active">
+              <h3>1 · Vault</h3>
+              <p>Raw markdown organized into numbered folders — from scratchpad (<code>05-Daily</code>) to permanent memory (<code>02-Knowledge</code>).</p>
+            </article>
+            <article class="step">
+              <h3>2 · Watcher</h3>
+              <p><code>watch_vault.sh</code> watches for file saves (with a 3‑second debounce) and triggers re‑indexing automatically.</p>
+            </article>
+            <article class="step">
+              <h3>3 · Ingestion</h3>
+              <p><code>index_vault.py</code> strips the note’s metadata and skips anything that hasn’t changed (using a content hash).</p>
+            </article>
+            <article class="step">
+              <h3>4 · Chunking</h3>
+              <p>Text is split into ~200‑word pieces with a small overlap, so each piece stays meaningful and fits the model.</p>
+            </article>
+            <article class="step">
+              <h3>5 · Embedding</h3>
+              <p>Each chunk is turned into a number‑vector that captures its meaning, using a local model (<code>mxbai-embed-large</code>).</p>
+            </article>
+            <article class="step">
+              <h3>6 · Vector store</h3>
+              <p>Vectors are saved in a local database (ChromaDB) so similar chunks can be found instantly.</p>
+            </article>
+            <article class="step">
+              <h3>7 · Retrieval</h3>
+              <p>Your question is embedded the same way, then the closest chunks are pulled out.</p>
+            </article>
+            <article class="step">
+              <h3>8 · Synthesis</h3>
+              <p>The AI answers using only those chunks and must cite each source and score.</p>
+            </article>
+            <article class="step">
+              <h3>9 · Semantic graph</h3>
+              <p>Related notes are linked automatically so you can see your ideas connect.</p>
+            </article>
+          </div>
+          <div class="wt-controls">
+            <button id="prev-step" class="btn">← Back</button>
+            <span id="step-counter">1 / 9</span>
+            <button id="next-step" class="btn btn-primary">Next →</button>
+          </div>
+        </div>
+      </div>
+    </details>
   </section>
 
-  <!-- ── Methodology & proofs ───────────────────────────────────────────── -->
+  <!-- ── Methodology ─────────────────────────────────────────────────────── -->
   <section id="methodology" class="container">
-    <h2>Methodology &amp; Proofs</h2>
-    <p class="lede">The math behind retrieval, with worked numerical examples from the committed demo vault.</p>
+    <h2><span class="idx">05</span> The simple math behind it</h2>
+    <p class="lede">No heavy math needed to trust it — but here’s what each formula means, where it’s used, and why.</p>
 
-    <h3>Cosine similarity</h3>
-    <p>The embedding model projects each chunk into a 1024‑dimensional space. Retrieval ranks chunks by cosine similarity to the query vector:</p>
-    <div class="formula">$$ \text{sim}(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\|\mathbf{a}\| \cdot \|\mathbf{b}\|} $$</div>
-    <p><strong>Worked example</strong> — a=(1, 2), b=(3, 4): <span class="katex-inline">$$ \frac{1\!\cdot\!3 + 2\!\cdot\!4}{\sqrt{1^2+2^2}\sqrt{3^2+4^2}} = \frac{11}{\sqrt{5}\sqrt{25}} = \frac{11}{11.18} \approx 0.983 $$</span> Near‑parallel vectors → relevant result.</p>
+    <details class="read-more">
+      <summary>Cosine similarity — “how similar are two notes?”</summary>
+      <div class="body">
+        <div class="explain">
+          <div class="row"><span class="tag">What</span><span class="txt">A number from 0 to 1 saying how similar two pieces of text are. 1 = basically identical, 0 = unrelated.</span></div>
+          <div class="row"><span class="tag">Where</span><span class="txt">Used in retrieval to rank which notes best match your question.</span></div>
+          <div class="row"><span class="tag">Why</span><span class="txt">So the AI only reads notes that are genuinely about what you asked.</span></div>
+        </div>
+        <div class="formula">$$ \text{sim}(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\|\mathbf{a}\| \cdot \|\mathbf{b}\|} $$</div>
+      </div>
+    </details>
 
-    <h3>Reciprocal Rank Fusion (RRF)</h3>
-    <p>Hybrid retrieval fuses a dense and a sparse (BM25) ranking. RRF is score‑scale‑invariant:</p>
-    <div class="formula">$$ \text{RRF}(d) = \sum_{r \in \mathcal{R}} \frac{1}{k + \text{rank}_r(d)}, \quad k = 60 $$</div>
-    <p><strong>Worked example</strong> — document ranked #1 by dense and #3 by sparse: <span class="katex-inline">$$ \frac{1}{61} + \frac{1}{63} \approx 0.0164 + 0.0159 = 0.0323 $$</span> A doc ranked #2 by both scores higher: <span class="katex-inline">$$ \frac{2}{62} = 0.0323 $$</span> — RRF rewards consistently high ranks.</p>
+    <details class="read-more">
+      <summary>Reciprocal Rank Fusion (RRF) — “combine two ways of searching”</summary>
+      <div class="body">
+        <div class="explain">
+          <div class="row"><span class="tag">What</span><span class="txt">A way to combine two rankings (keyword search + meaning search) into one better list.</span></div>
+          <div class="row"><span class="tag">Where</span><span class="txt">Used in retrieval to fuse a keyword match with a semantic match.</span></div>
+          <div class="row"><span class="tag">Why</span><span class="txt">Each method catches things the other misses — together they’re more accurate.</span></div>
+        </div>
+        <div class="formula">$$ \text{RRF}(d) = \sum_{r \in \mathcal{R}} \frac{1}{k + \text{rank}_r(d)}, \quad k = 60 $$</div>
+      </div>
+    </details>
 
-    <h3>Mean Reciprocal Rank (MRR)</h3>
-    <p>Measures how high the first relevant result appears, averaged over queries:</p>
-    <div class="formula">$$ \text{MRR} = \frac{1}{|Q|} \sum_{q=1}^{|Q|} \frac{1}{\text{rank}_q} $$</div>
-
-    <h3>NDCG@k</h3>
-    <p>Rewards relevant results appearing early, discounted by their position:</p>
-    <div class="formula">$$ \text{NDCG@k} = \frac{\text{DCG@k}}{\text{IDCG@k}}, \quad \text{DCG@k} = \sum_{i=1}^{k} \frac{\text{rel}_i}{\log_2(i+1)} $$</div>
-
-    <h3>Hallucination guard</h3>
-    <p>Answers are only synthesized from chunks whose similarity exceeds a threshold <em>τ</em>; otherwise the system abstains (<em>“no grounded answer found”</em>). This bounds the risk of unsupported claims by construction.</p>
+    <details class="read-more">
+      <summary>MRR &amp; NDCG — “did we find it quickly?”</summary>
+      <div class="body">
+        <div class="explain">
+          <div class="row"><span class="tag">What</span><span class="txt">Two scores that measure whether the right note appears near the top of the results.</span></div>
+          <div class="row"><span class="tag">Where</span><span class="txt">Used in the evaluation step to grade retrieval quality.</span></div>
+          <div class="row"><span class="tag">Why</span><span class="txt">A note found at position 1 is more useful than one found at position 9 — these reward that.</span></div>
+        </div>
+        <div class="formula">$$ \text{MRR} = \frac{1}{|Q|} \sum_{q=1}^{|Q|} \frac{1}{\text{rank}_q}, \qquad \text{NDCG@k} = \frac{\text{DCG@k}}{\text{IDCG@k}} $$</div>
+      </div>
+    </details>
   </section>
 
-  <!-- ── Evaluation ─────────────────────────────────────────────────────── -->
+  <!-- ── Evaluation ───────────────────────────────────────────────────────── -->
   <section id="eval" class="container">
-    <h2>Evaluation</h2>
-    <p class="lede">Metrics computed on a golden set of query → expected-source pairs. Run <code>python3 scripts/evaluate_retrieval.py</code> to regenerate.</p>
-    <div id="eval-results" class="eval-grid">
-      <p>Loading evaluation results…</p>
-    </div>
+    <h2><span class="idx">06</span> Does it actually work?</h2>
+    <p class="lede">We measured it on a small test set. Regenerate anytime with <code>python3 scripts/evaluate_retrieval.py</code>.</p>
+    <div id="eval-results" class="eval-grid"><p>Loading evaluation results…</p></div>
   </section>
 
   <footer class="container">
-    <p>© 2026 Anuj Bolewar • <a href="https://github.com/anujbolewar/AB-s_Second_Brain">GitHub repo</a></p>
+    <p>© 2026 Anuj Bolewar · <a href="https://github.com/anujbolewar/AB-s_Second_Brain">GitHub repo</a> · <a href="https://anujbolewar.github.io/AB-s_Second_Brain">This site</a></p>
   </footer>
-
-  <button id="theme-toggle" aria-label="Toggle dark/light theme"></button>
 
   <script src="script.js"></script>
 </body>

@@ -30,8 +30,12 @@ VAULT = ROOT / "demo_vault"
 OUT_DIR = ROOT / "docs" / "assets" / "matrix"
 SKILL_RE = re.compile(r"#skill:([A-Za-z0-9_+.-]+)(?::(\d+))?")
 
-ACCENT = "#0066cc"
-PALETTE = ["#0066cc", "#22aa66", "#cc6600", "#aa2266", "#66aaff", "#33cc99"]
+ACCENT = "#d4d4d4"
+ACCENT_DARK = "#8a8a8a"
+PALETTE = ["#e8e8e8", "#b0b0b0", "#8a8a8a", "#666666", "#d4d4d4", "#9a9a9a"]
+BG = "#000000"
+FG = "#e0e0e0"
+MUTED = "#8a8a8a"
 
 
 def scan_vault(vault: Path) -> dict[str, dict]:
@@ -53,45 +57,54 @@ def scan_vault(vault: Path) -> dict[str, dict]:
 
 
 def _style(ax):
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.grid(axis="x", linestyle="--", alpha=0.3)
-    ax.tick_params(labelsize=9)
+    ax.set_facecolor(BG)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(MUTED)
+    ax.grid(axis="x", linestyle="--", alpha=0.25, color=MUTED)
+    ax.tick_params(labelsize=9, colors=FG)
+    ax.title.set_color(FG)
+    ax.xaxis.label.set_color(FG)
+    ax.yaxis.label.set_color(FG)
 
 
 def bar_chart(data: dict, out: Path):
     names = list(data.keys())
     scores = [data[n]["score"] for n in names]
-    fig, ax = plt.subplots(figsize=(8, max(3, 0.4 * len(names))))
-    ax.barh(names, scores, color=ACCENT, alpha=0.85)
+    fig, ax = plt.subplots(figsize=(8, max(3, 0.4 * len(names))),
+                           facecolor=BG)
+    ax.barh(names, scores, color=ACCENT, alpha=0.9)
     ax.set_xlim(0, 5)
     ax.set_xlabel("Mean proficiency (0–5)")
     ax.set_title("Skill Proficiency Matrix")
     _style(ax)
     for y, v in enumerate(scores):
-        ax.text(v + 0.08, y, f"{v:.2f}", va="center", fontsize=8, color="#555")
+        ax.text(v + 0.08, y, f"{v:.2f}", va="center", fontsize=8, color=MUTED)
     fig.tight_layout()
-    fig.savefig(out, format="svg")
+    fig.savefig(out, format="svg", facecolor=BG)
     plt.close(fig)
 
 
 def heatmap(data: dict, out: Path):
     names = list(data.keys())
     scores = np.array([data[n]["score"] for n in names]).reshape(-1, 1)
-    buckets = ["0–1", "1–2", "2–3", "3–4", "4–5"]
-    fig, ax = plt.subplots(figsize=(3.2, max(3, 0.42 * len(names))))
-    im = ax.imshow(scores, cmap="Blues", aspect="auto", vmin=0, vmax=5)
+    fig, ax = plt.subplots(figsize=(3.2, max(3, 0.42 * len(names))),
+                           facecolor=BG)
+    im = ax.imshow(scores, cmap="Greys", aspect="auto", vmin=0, vmax=5)
     ax.set_yticks(range(len(names)))
-    ax.set_yticklabels(names, fontsize=8)
+    ax.set_yticklabels(names, fontsize=8, color=FG)
     ax.set_xticks([0])
-    ax.set_xticklabels(["Score"], fontsize=9)
-    ax.set_title("Skills × Proficiency")
+    ax.set_xticklabels(["Score"], fontsize=9, color=FG)
+    ax.set_title("Skills × Proficiency", color=FG)
+    ax.set_facecolor(BG)
     for y, v in enumerate(scores[:, 0]):
         ax.text(0, y, f"{v:.1f}", ha="center", va="center",
-                color="white" if v > 2.5 else "#333", fontsize=8)
-    fig.colorbar(im, fraction=0.046, pad=0.04)
+                color="white" if v > 2.5 else "#ccc", fontsize=8)
+    cbar = fig.colorbar(im, fraction=0.046, pad=0.04)
+    cbar.ax.tick_params(colors=FG)
     fig.tight_layout()
-    fig.savefig(out, format="svg")
+    fig.savefig(out, format="svg", facecolor=BG)
     plt.close(fig)
 
 
@@ -103,17 +116,20 @@ def radar_chart(data: dict, out: Path):
     scores += scores[:1]
     angles += angles[:1]
 
-    fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True))
+    fig, ax = plt.subplots(figsize=(6, 6), facecolor=BG,
+                           subplot_kw=dict(polar=True))
     ax.plot(angles, scores, color=ACCENT, linewidth=2)
-    ax.fill(angles, scores, color=ACCENT, alpha=0.25)
+    ax.fill(angles, scores, color=ACCENT, alpha=0.18)
     ax.set_xticks(angles[:-1])
-    ax.set_xticklabels(names, fontsize=9)
+    ax.set_xticklabels(names, fontsize=9, color=FG)
     ax.set_ylim(0, 5)
     ax.set_yticks([1, 2, 3, 4, 5])
-    ax.set_yticklabels(["1", "2", "3", "4", "5"], fontsize=8, color="#999")
-    ax.set_title("Top-8 Skill Radar", pad=22)
+    ax.set_yticklabels(["1", "2", "3", "4", "5"], fontsize=8, color=MUTED)
+    ax.tick_params(colors=FG)
+    ax.set_title("Top-8 Skill Radar", pad=22, color=FG)
+    ax.set_facecolor(BG)
     fig.tight_layout()
-    fig.savefig(out, format="svg")
+    fig.savefig(out, format="svg", facecolor=BG)
     plt.close(fig)
 
 
@@ -143,19 +159,23 @@ def corpus_similarity(out: Path):
             mb = sum(v * v for v in b.values()) ** 0.5
             mat[i, j] = dot / (ma * mb) if ma and mb else 0.0
 
-    fig, ax = plt.subplots(figsize=(7, 6))
-    im = ax.imshow(mat, cmap="Blues", vmin=0, vmax=1)
+    fig, ax = plt.subplots(figsize=(7, 6), facecolor=BG)
+    im = ax.imshow(mat, cmap="Greys", vmin=0, vmax=1)
     ax.set_xticks(range(n))
-    ax.set_xticklabels(names, rotation=45, ha="right", fontsize=7)
+    ax.set_xticklabels(names, rotation=45, ha="right", fontsize=7, color=FG)
     ax.set_yticks(range(n))
-    ax.set_yticklabels(names, fontsize=7)
-    ax.set_title("Corpus Similarity Matrix")
+    ax.set_yticklabels(names, fontsize=7, color=FG)
+    ax.set_title("Corpus Similarity Matrix", color=FG)
+    ax.set_facecolor(BG)
+    ax.tick_params(colors=FG)
     for i in range(n):
         for j in range(n):
-            ax.text(j, i, f"{mat[i, j]:.2f}", ha="center", va="center", fontsize=6)
-    fig.colorbar(im, fraction=0.046, pad=0.04)
+            ax.text(j, i, f"{mat[i, j]:.2f}", ha="center", va="center", fontsize=6,
+                    color="white" if mat[i, j] > 0.6 else "#ccc")
+    cbar = fig.colorbar(im, fraction=0.046, pad=0.04)
+    cbar.ax.tick_params(colors=FG)
     fig.tight_layout()
-    fig.savefig(out, format="svg")
+    fig.savefig(out, format="svg", facecolor=BG)
     plt.close(fig)
 
 

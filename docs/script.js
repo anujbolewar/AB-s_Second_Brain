@@ -1,19 +1,4 @@
-// ── Theme toggle ──────────────────────────────────────────────────────────
-const saved = localStorage.getItem('theme');
-const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-const theme = saved ?? (prefersDark ? 'dark' : 'light');
-document.documentElement.dataset.theme = theme;
-
-const btn = document.getElementById('theme-toggle');
-btn.textContent = theme === 'dark' ? '☀️ Light' : '🌙 Dark';
-btn.addEventListener('click', () => {
-  const newTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = newTheme;
-  localStorage.setItem('theme', newTheme);
-  btn.textContent = newTheme === 'dark' ? '☀️ Light' : '🌙 Dark';
-});
-
-// ── Walkthrough controller ────────────────────────────────────────────────
+// ── Walkthrough controller (advanced, behind "Read more") ─────────────────
 const STEPS = [
   { label: 'Vault', pos: [50, 75] },
   { label: 'Watcher', pos: [150, 75] },
@@ -35,67 +20,67 @@ const line = document.getElementById('pipe-line');
 const nodesGroup = document.getElementById('nodes');
 let current = 0;
 
-// Build the SVG pipeline nodes.
-function buildNodes() {
-  STEPS.forEach((s, i) => {
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.style.cursor = 'pointer';
-    g.addEventListener('click', () => goTo(i));
+if (nodesGroup && stepEls.length) {
+  function buildNodes() {
+    STEPS.forEach((s, i) => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.style.cursor = 'pointer';
+      g.addEventListener('click', () => goTo(i));
 
-    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    circle.setAttribute('cx', s.pos[0]);
-    circle.setAttribute('cy', s.pos[1]);
-    circle.setAttribute('r', 16);
-    circle.setAttribute('class', 'pipe-node');
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', s.pos[0]);
+      circle.setAttribute('cy', s.pos[1]);
+      circle.setAttribute('r', 16);
+      circle.setAttribute('class', 'pipe-node');
 
-    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    label.setAttribute('x', s.pos[0]);
-    label.setAttribute('y', s.pos[1] - 26);
-    label.setAttribute('class', 'pipe-label');
-    label.textContent = s.label;
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', s.pos[0]);
+      label.setAttribute('y', s.pos[1] - 26);
+      label.setAttribute('class', 'pipe-label');
+      label.textContent = s.label;
 
-    const num = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    num.setAttribute('x', s.pos[0]);
-    num.setAttribute('y', s.pos[1] + 4);
-    num.setAttribute('class', 'pipe-step');
-    num.textContent = i + 1;
+      const num = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      num.setAttribute('x', s.pos[0]);
+      num.setAttribute('y', s.pos[1] + 4);
+      num.setAttribute('class', 'pipe-step');
+      num.textContent = i + 1;
 
-    g.append(circle, label, num);
-    nodesGroup.appendChild(g);
+      g.append(circle, label, num);
+      nodesGroup.appendChild(g);
+    });
+  }
+
+  function goTo(i) {
+    current = Math.max(0, Math.min(STEPS.length - 1, i));
+    stepEls.forEach((el, idx) => el.classList.toggle('active', idx === current));
+    progressBar.style.width = `${((current + 1) / STEPS.length) * 100}%`;
+    counter.textContent = `${current + 1} / ${STEPS.length}`;
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === STEPS.length - 1;
+
+    const nodes = nodesGroup.querySelectorAll('.pipe-node');
+    const labels = nodesGroup.querySelectorAll('.pipe-label');
+    nodes.forEach((n, idx) => n.classList.toggle('lit', idx <= current));
+    labels.forEach((l, idx) => l.classList.toggle('lit', idx <= current));
+
+    const t = (current + 1) / STEPS.length;
+    line.classList.add('drawn');
+    line.style.strokeDashoffset = 4000 * (1 - t);
+  }
+
+  prevBtn.addEventListener('click', () => goTo(current - 1));
+  nextBtn.addEventListener('click', () => goTo(current + 1));
+  document.addEventListener('keydown', (e) => {
+    const inDetails = e.target.closest && e.target.closest('details');
+    if (e.key === 'ArrowRight' && !inDetails) goTo(current + 1);
+    if (e.key === 'ArrowLeft' && !inDetails) goTo(current - 1);
   });
+
+  buildNodes();
+  goTo(0);
 }
 
-function goTo(i) {
-  current = Math.max(0, Math.min(STEPS.length - 1, i));
-  stepEls.forEach((el, idx) => el.classList.toggle('active', idx === current));
-  progressBar.style.width = `${((current + 1) / STEPS.length) * 100}%`;
-  counter.textContent = `${current + 1} / ${STEPS.length}`;
-  prevBtn.disabled = current === 0;
-  nextBtn.disabled = current === STEPS.length - 1;
-
-  // Light the pipeline nodes up to the current step.
-  const nodes = nodesGroup.querySelectorAll('.pipe-node');
-  const labels = nodesGroup.querySelectorAll('.pipe-label');
-  nodes.forEach((n, idx) => n.classList.toggle('lit', idx <= current));
-  labels.forEach((l, idx) => l.classList.toggle('lit', idx <= current));
-
-  // Draw the connector line proportionally.
-  const t = (current + 1) / STEPS.length;
-  line.classList.add('drawn');
-  line.style.strokeDashoffset = 4000 * (1 - t);
-}
-
-prevBtn.addEventListener('click', () => goTo(current - 1));
-nextBtn.addEventListener('click', () => goTo(current + 1));
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight') goTo(current + 1);
-  if (e.key === 'ArrowLeft') goTo(current - 1);
-});
-
-buildNodes();
-goTo(0);
-
-// ── Interactive Chart.js skill bar ────────────────────────────────────────
+// ── Interactive skill bar ─────────────────────────────────────────────────
 const chartScript = document.createElement('script');
 chartScript.src = 'https://cdn.jsdelivr.net/npm/chart.js';
 chartScript.onload = renderChart;
@@ -115,10 +100,10 @@ function renderChart() {
         data: {
           labels,
           datasets: [{
-            label: 'Skill proficiency (0‑5)',
+            label: 'Skill proficiency (0-5)',
             data: scores,
-            backgroundColor: 'rgba(0,102,204,0.6)',
-            borderColor: 'rgba(0,102,204,1)',
+            backgroundColor: 'rgba(212,212,212,0.85)',
+            borderColor: 'rgba(255,255,255,0.6)',
             borderWidth: 1,
           }],
         },
@@ -126,7 +111,8 @@ function renderChart() {
           responsive: true,
           plugins: { legend: { display: false } },
           scales: {
-            y: { beginAtZero: true, max: 5 },
+            y: { beginAtZero: true, max: 5, grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: '#9a9a9a' } },
+            x: { grid: { display: false }, ticks: { color: '#d4d4d4' } },
           },
         },
       });
@@ -134,30 +120,31 @@ function renderChart() {
     .catch(err => console.error('Failed to load skill matrix', err));
 }
 
-// ── Evaluation results ────────────────────────────────────────────────────
+// ── Evaluation results (plain labels) ─────────────────────────────────────
 fetch('data/eval_results.json')
   .then(r => r.json())
   .then(data => {
     const grid = document.getElementById('eval-results');
-    const labels = {
-      precision_at_1: 'Precision@1',
-      precision_at_5: 'Precision@5',
-      recall_at_5: 'Recall@5',
-      mrr: 'MRR',
-      ndcg_at_5: 'NDCG@5',
-      map: 'MAP',
-      faithfulness: 'Faithfulness',
-    };
-    grid.innerHTML = Object.entries(labels)
-      .map(([key, label]) => {
+    if (!grid) return;
+    const items = [
+      ['precision_at_1', 'Right note found first', '%'],
+      ['recall_at_5', 'Right note found in top 5', '%'],
+      ['mrr', 'Avg. position quality (higher = better)'],
+      ['ndcg_at_5', 'Ranking quality (higher = better)'],
+      ['faithfulness', 'Answers grounded in a real note', '%'],
+    ];
+    const pct = (v) => `${(v * 100).toFixed(0)}%`;
+    grid.innerHTML = items
+      .map(([key, label, fmt]) => {
         const v = data[key];
-        const display = typeof v === 'number' ? v.toFixed(3) : '—';
+        const display = typeof v === 'number' ? (fmt === '%' ? pct(v) : v.toFixed(3)) : '—';
         return `<div class="eval-card"><div class="metric">${display}</div><div class="label">${label}</div></div>`;
       })
       .join('');
   })
   .catch(() => {
-    document.getElementById('eval-results').innerHTML = '<p>No evaluation results yet. Run <code>python3 scripts/evaluate_retrieval.py</code>.</p>';
+    const grid = document.getElementById('eval-results');
+    if (grid) grid.innerHTML = '<p>No evaluation results yet. Run <code>python3 scripts/evaluate_retrieval.py</code>.</p>';
   });
 
 // ── KaTeX render ──────────────────────────────────────────────────────────
