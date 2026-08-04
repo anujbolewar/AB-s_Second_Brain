@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Second Brain – Local Semantic Knowledge Base</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="container">
+    <h1>Second Brain – Local Semantic Knowledge Base</h1>
+    <p>A personal, offline‑first retrieval system for markdown notes.</p>
+  </header>
+
+  <section class="container">
+    <h2>Architecture</h2>
+    <figure>
+      <img src="assets/arch.jpeg" alt="Overall architecture diagram">
+      <figcaption>Figure 1 – System components and data flow.</figcaption>
+    </figure>
+  </section>
+
+  <section class="container">
+    <h2>How It Works</h2>
+    <ol>
+      <li><strong>Watcher</strong> – <code>watch_vault.sh</code> detects file changes via <code>inotifywait</code>.</li>
+      <li><strong>Chunker</strong> – <code>index_vault.py</code> reads markdown, strips front‑matter, splits into overlapping word‑chunks.</li>
+      <li><strong>Embedding</strong> – Each chunk is sent to the local Ollama model <code>mxbai‑embed‑large</code> to obtain a 1024‑dim vector.</li>
+      <li><strong>Vector store</strong> – Vectors are upserted into a persistent ChromaDB collection (<code>.indexes/chroma</code>).</li>
+      <li><strong>Query service</strong> – <code>retrieve.py</code> obtains an embedding for the user query, performs a cosine‑similarity nearest‑neighbour search, and returns the top‑k matching chunks.</li>
+      <li><strong>Semantic graph</strong> – <code>gen_semantic_links.py</code> averages per‑file embeddings, computes pairwise cosine similarity, and injects Obsidian wikilinks into front‑matter for visual graphing.</li>
+    </ol>
+  </section>
+
+  <section class="container">
+    <h2>Resume Skill Matrix</h2>
+    <p>The matrix aggregates skill tags you embed in your notes (e.g. <code>#skill:Python:5</code>) and produces a weighted score for each skill.</p>
+    <canvas id="skillChart" width="800" height="400"></canvas>
+
+    <pre><code># Pseudocode for matrix generation
+for each markdown file in vault:
+    extract tags matching `#skill:&lt;name&gt;[:&lt;level&gt;]`
+    level = int(level) if provided else 1
+    accum[name] += level
+    count[name] += 1
+
+# Formula (average proficiency)
+score[name] = accum[name] / count[name]   # 0 – 5 scale
+    </code></pre>
+
+    <p>Exported JSON (<code>data/skill_matrix.json</code>) looks like:</p>
+    <pre><code>{
+  "Python": { "count": 12, "total": 48, "score": 4.0 },
+  "Docker": { "count": 5,  "total": 20, "score": 4.0 },
+  "SQL":    { "count": 8,  "total": 32, "score": 4.0 }
+}
+    </code></pre>
+  </section>
+
+  <footer class="container">
+    <p>© 2026 Anuj Bolewar • <a href="https://github.com/anujbolewar/AB-s_Second_Brain">GitHub repo</a></p>
+  </footer>
+
+  <button id="theme-toggle"></button>
+
+  <script src="script.js"></script>
+</body>
+</html>

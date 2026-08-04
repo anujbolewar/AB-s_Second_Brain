@@ -1,0 +1,5 @@
+{
+  "Python": { "count": 12, "total": 48, "score": 4.0 },
+  "Docker": { "count": 5, "total": 20, "score": 4.0 },
+  "SQL": { "count": 8, "total": 32, "score": 4.0 }
+}

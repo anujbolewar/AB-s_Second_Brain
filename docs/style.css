@@ -1,0 +1,39 @@
+/* Base colours – light theme */
+:root {
+  --bg: #ffffff;
+  --fg: #222222;
+  --accent: #0066cc;
+}
+
+/* Dark theme overrides */
+[data-theme="dark"] {
+  --bg: #1e1e1e;
+  --fg: #e0e0e0;
+  --accent: #66aaff;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  margin: 0; padding: 0;
+}
+
+/* Simple layout */
+.container { max-width: 960px; margin: auto; padding: 1rem; }
+h1, h2, h3 { color: var(--accent); }
+img { max-width: 100%; height: auto; border: 1px solid #4444; }
+
+/* Theme‑toggle button */
+#theme-toggle {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+  border-radius: 4px;
+}
