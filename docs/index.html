@@ -12,18 +12,32 @@
 </head>
 <body>
 
+  <a href="https://github.com/anujbolewar/AB-s_Second_Brain" class="github-link" target="_blank" rel="noopener" aria-label="View source on GitHub">
+    <svg viewBox="0 0 16 16" width="26" height="26" fill="currentColor" aria-hidden="true">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path>
+    </svg>
+  </a>
+
   <!-- ── Overview ─────────────────────────────────────────────────────────── -->
   <header class="container hero">
     <p class="kicker">Local · Private · Accurate</p>
     <h1>Your Private Second Brain for AI</h1>
-    <p>An AI assistant that actually remembers <em>your</em> notes — finds the right one, answers only from it, shows you the source, and says “I don’t know” instead of making things up.</p>
-    <a class="cta" href="#why">See how it helps you ↓</a>
+    <p>An AI assistant that remembers your notes — finds the right one, answers only from it, shows the source, and says “I don’t know” instead of making things up.</p>
   </header>
+
+  <!-- ── Architecture (React Flow, at top) ───────────────────────────────── -->
+  <section id="architecture" class="container">
+    <h2><span class="idx">01</span> Architecture</h2>
+    <p class="lede">The system runs as a nine-stage pipeline. Select a node, press Play to step through each stage, or drag and zoom the diagram.</p>
+    <div id="flow-app" class="wt-stage" style="min-height: 560px;">
+      <p class="lede">Loading interactive diagram…</p>
+    </div>
+  </section>
 
   <!-- ── How it works (simple) ────────────────────────────────────────────── -->
   <section id="why" class="container">
-    <h2><span class="idx">01</span> What it does</h2>
-    <p class="lede">Every AI assistant forgets your stuff. This one doesn’t. In three steps:</p>
+    <h2><span class="idx">02</span> What it does</h2>
+    <p class="lede">Every AI assistant forgets your context. This system does not. It works in three steps:</p>
 
     <div class="flow">
       <div class="flow-step">
@@ -46,7 +60,7 @@
 
   <!-- ── Benefits ─────────────────────────────────────────────────────────── -->
   <section class="container">
-    <h2><span class="idx">02</span> Why it matters</h2>
+    <h2><span class="idx">03</span> Why it matters</h2>
 
     <div class="benefits">
       <!-- Token savings -->
@@ -115,37 +129,10 @@
     </div>
   </section>
 
-  <!-- ── Skill matrix ────────────────────────────────────────────────────── -->
-  <section id="matrix" class="container">
-    <h2><span class="idx">03</span> What your brain knows best</h2>
-    <p class="lede">The skill matrix is a simple side‑effect: if you tag skills in your notes (like <code>#skill:Python:5</code>), the system can show a chart of what you know best.</p>
-
-    <div class="gallery">
-      <figure>
-        <div class="img-wrap"><img src="assets/matrix/bar.svg" alt="Skill proficiency bar chart"></div>
-        <figcaption>Top skills, ranked by average proficiency (0–5).</figcaption>
-      </figure>
-      <figure>
-        <div class="img-wrap"><img src="assets/matrix/radar.svg" alt="Top skills radar chart"></div>
-        <figcaption>The same top skills as a radar profile.</figcaption>
-      </figure>
-      <figure>
-        <div class="img-wrap"><img src="assets/matrix/heatmap.svg" alt="Skill proficiency heatmap"></div>
-        <figcaption>Each skill’s score at a glance.</figcaption>
-      </figure>
-      <figure>
-        <div class="img-wrap"><img src="assets/matrix/corpus_similarity.svg" alt="Note similarity matrix"></div>
-        <figcaption>Which notes are related to each other (1 = very related).</figcaption>
-      </figure>
-    </div>
-
-    <canvas id="skillChart" aria-label="Interactive skill bar chart"></canvas>
-  </section>
-
   <!-- ── Diagrams ─────────────────────────────────────────────────────────── -->
   <section id="diagrams" class="container">
     <h2><span class="idx">04</span> How the machine works</h2>
-    <p class="lede">Diagrams for the curious — each generated from the actual code so it always reflects reality.</p>
+    <p class="lede">Diagrams generated from the implementation. Click any image to zoom.</p>
 
     <div class="gallery">
       <figure>
@@ -165,22 +152,12 @@
         <figcaption>Precision‑recall curve from the evaluation run.</figcaption>
       </figure>
     </div>
-
-    <details class="read-more">
-      <summary>Read more — the full 9‑step walkthrough (interactive)</summary>
-      <div class="body">
-        <p>Every step of the pipeline is a node in the graph below. Press <strong>Play</strong> to watch each node unfold one by one, or click any node / step to jump straight to it. Drag to pan, scroll to zoom.</p>
-        <div id="flow-app" class="wt-stage" style="min-height: 520px;">
-          <p class="lede">Loading interactive diagram…</p>
-        </div>
-      </div>
-    </details>
   </section>
 
   <!-- ── Methodology ─────────────────────────────────────────────────────── -->
   <section id="methodology" class="container">
     <h2><span class="idx">05</span> The simple math behind it</h2>
-    <p class="lede">No heavy math needed to trust it — but here’s what each formula means, where it’s used, and why.</p>
+    <p class="lede">What each formula means, where it is used, and why.</p>
 
     <details class="read-more">
       <summary>Cosine similarity — “how similar are two notes?”</summary>
@@ -229,6 +206,15 @@
   <footer class="container">
     <p>© 2026 Anuj Bolewar · <a href="https://github.com/anujbolewar/AB-s_Second_Brain">GitHub repo</a> · <a href="https://anujbolewar.github.io/AB-s_Second_Brain">This site</a></p>
   </footer>
+
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <button class="lightbox-close" aria-label="Close">✕</button>
+    <div class="lightbox-controls">
+      <button class="lightbox-btn" data-zoom="out" aria-label="Zoom out">−</button>
+      <button class="lightbox-btn" data-zoom="in" aria-label="Zoom in">+</button>
+    </div>
+    <img id="lightbox-img" src="" alt="Zoomed diagram">
+  </div>
 
   <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
