@@ -2,7 +2,7 @@
 
 I needed a way to query my own markdown notes from Claude Desktop without sending my personal data to a cloud vector database. This is a local-first semantic retrieval system that chunks, embeds, and indexes my Obsidian vault entirely on my machine, exposing it to Claude via the Model Context Protocol (MCP).
 
-> **Documentation site:** [anujbolewar.github.io/AB-s_Second_Brain](https://anujbolewar.github.io/AB-s_Second_Brain) — interactive architecture walkthrough, skill-matrix charts, scientific diagrams, and retrieval evaluation metrics (GitHub Pages, auto-deployed on push to `main`).
+> **Documentation site:** [anujbolewar.github.io/AB-s_Second_Brain](https://anujbolewar.github.io/AB-s_Second_Brain) — interactive architecture walkthrough, scientific diagrams, and retrieval evaluation metrics (GitHub Pages, auto-deployed on push to `main`).
 
 ## Documentation tooling
 
