@@ -15,13 +15,14 @@ Usage:
 
 import argparse
 import re
+import os
 from pathlib import Path
 from collections import defaultdict
 
 import chromadb
 
 # ── Config ──────────────────────────────────────────────────────────────────
-VAULT_DIR   = Path.home() / "Second-Brain"
+VAULT_DIR   = Path(os.environ.get("SECOND_BRAIN_DIR", Path.home() / "Second-Brain"))
 CHROMA_DIR  = VAULT_DIR / ".indexes" / "chroma"
 COLLECTION  = "second_brain"
 THRESHOLD   = 0.70   # cosine similarity threshold (0–1); lower = more links

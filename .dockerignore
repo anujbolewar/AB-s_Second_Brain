@@ -1,0 +1,9 @@
+.git
+.github
+docs
+images
+demo_vault
+infra
+**/__pycache__
+*.pyc
+.indexes

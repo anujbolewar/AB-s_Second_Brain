@@ -18,7 +18,7 @@ embeddings/
 __pycache__/
 .DS_Store
 .obsidian/
-secondbrain/
+/secondbrain/
 
 # Keep the system structure and scripts
 !scripts/

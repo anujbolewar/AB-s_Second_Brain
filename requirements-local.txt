@@ -1,0 +1,4 @@
+# Local-only extras: the stdio MCP bridge used by Claude Desktop in the
+# original local-first setup. Not needed in the container.
+-r requirements.txt
+chroma-mcp

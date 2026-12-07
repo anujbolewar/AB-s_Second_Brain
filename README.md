@@ -94,6 +94,36 @@ Configure Claude Desktop (`claude_desktop_config.json`) to spawn the MCP server:
 }
 ```
 
+## Remote access (optional)
+
+The default setup is local-first: nothing leaves the machine. If I want the
+vault queryable from a second machine or a phone, `DEPLOYMENT.md` covers
+running the same retrieval stack as a private MCP server on AWS — ECS Fargate,
+an S3-synced vault, the Chroma index on EFS, and a bearer-token-guarded
+Streamable HTTP endpoint.
+
+That deployment trades the local-first property for reach: the notes live in
+my own AWS account rather than on my own disk. The local path stays supported
+and unchanged.
+
+```bash
+# local, unchanged
+bash scripts/setup.sh
+
+# remote
+cd infra && terraform apply
+```
+
+Indexing and retrieval logic is shared between both paths in
+`src/secondbrain/`, so chunking is identical whether the index is built on my
+laptop or on Fargate. That matters for the retrieval metrics below staying
+meaningful.
+
 ## What's next
 
-The current chunking strategy is naive. Splitting purely on word count occasionally breaks semantic boundaries if a paragraph spans across chunks. I plan to move to AST-based markdown parsing to chunk at header and paragraph boundaries. I also need to write a script to garbage collect orphaned chunks when a file is deleted, as the current implementation only handles upserts.
+The current chunking strategy is naive. Splitting purely on word count occasionally breaks semantic boundaries if a paragraph spans across chunks. I plan to move to AST-based markdown parsing to chunk at header and paragraph boundaries.
+
+Orphaned chunks are now garbage collected: the indexer compares what is in the
+collection against what the vault currently produces and deletes the
+difference, so deleting or shortening a note no longer leaves stale chunks
+behind. Embedding is also batched rather than one HTTP call per chunk.

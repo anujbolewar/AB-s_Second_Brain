@@ -1,0 +1,88 @@
+name: Deploy MCP server
+
+# Authentication is via GitHub OIDC: the workflow assumes an AWS role at run
+# time, so no long-lived access keys are stored in the repository.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - 'server/**'
+      - 'docker/**'
+      - 'requirements.txt'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-mcp
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+  PROJECT: ${{ vars.PROJECT_NAME || 'second-brain' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the MCP server image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          REPO="$REGISTRY/$PROJECT/mcp"
+          docker build -f docker/Dockerfile.mcp -t "$REPO:${{ github.sha }}" -t "$REPO:latest" .
+          docker push "$REPO:${{ github.sha }}"
+          docker push "$REPO:latest"
+
+      # The Ollama image carries the baked-in embedding model and changes
+      # rarely, so it is only rebuilt when its Dockerfile does.
+      - name: Check whether the Ollama image needs rebuilding
+        id: ollama
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          if aws ecr describe-images --repository-name "$PROJECT/ollama" \
+               --image-ids imageTag=latest >/dev/null 2>&1 \
+             && ! git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" 2>/dev/null \
+                  | grep -q 'docker/Dockerfile.ollama'; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and push the Ollama image
+        if: steps.ollama.outputs.needed == 'true'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          REPO="$REGISTRY/$PROJECT/ollama"
+          docker build -f docker/Dockerfile.ollama -t "$REPO:latest" .
+          docker push "$REPO:latest"
+
+      - name: Roll the ECS service
+        run: |
+          aws ecs update-service \
+            --cluster "$PROJECT" \
+            --service "$PROJECT" \
+            --force-new-deployment \
+            --no-cli-pager >/dev/null
+          echo "Waiting for the service to stabilise..."
+          aws ecs wait services-stable --cluster "$PROJECT" --services "$PROJECT"
+          echo "Deployed."

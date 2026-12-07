@@ -1,0 +1,11 @@
+# Core indexing + retrieval (shared by local CLI and the deployed server)
+chromadb==1.5.9
+ollama==0.6.5
+
+# Remote MCP server (Streamable HTTP transport)
+mcp==2.3.0
+uvicorn==0.55.0
+starlette==1.10.0
+
+# S3 vault sync
+boto3==1.44.19

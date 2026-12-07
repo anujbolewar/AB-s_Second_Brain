@@ -6,8 +6,8 @@
 
 set -euo pipefail
 
-VAULT_DIR="$HOME/Second-Brain"
-SCRIPT="$HOME/Second-Brain/scripts/index_vault.py"
+VAULT_DIR="${SECOND_BRAIN_DIR:-$HOME/Second-Brain}"
+SCRIPT="${SECOND_BRAIN_SCRIPT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/index_vault.py}"
 PYTHON="${PYTHON:-python3}"
 
 # Verify dependencies

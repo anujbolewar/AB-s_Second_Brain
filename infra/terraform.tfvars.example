@@ -1,0 +1,14 @@
+aws_region = "ap-south-1"
+project    = "second-brain"
+
+# Must be an ACM certificate in the SAME region as aws_region.
+acm_certificate_arn = "arn:aws:acm:ap-south-1:123456789012:certificate/xxxxxxxx"
+
+# Globally unique.
+vault_bucket_name = "second-brain-vault-yourname"
+
+# Strongly recommended: narrow this to the networks you actually use.
+# allowed_cidrs = ["203.0.113.4/32"]
+
+# Enables the GitHub Actions OIDC deploy role.
+github_repository = "anujbolewar/AB-s_Second_Brain"

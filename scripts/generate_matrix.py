@@ -9,11 +9,12 @@ that the GitHub‑Pages site can load it with Chart.js.
 
 import json
 import re
+import os
 from pathlib import Path
 from collections import defaultdict
 
 # Path to the vault – adjust if you use a different location.
-VAULT = Path.home() / "Second-Brain"
+VAULT = Path(os.environ.get("SECOND_BRAIN_DIR", Path.home() / "Second-Brain"))
 # Output location relative to the repository root.
 OUTPUT = Path("docs/data/skill_matrix.json")
 
