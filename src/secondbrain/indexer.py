@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 import chromadb
-import ollama
 
 from . import config
 
@@ -109,15 +108,10 @@ def iter_markdown(vault_dir: Path) -> Iterator[Path]:
 
 
 def embed_batch(texts: list[str]) -> list[list[float]]:
-    """Embed a batch of texts, falling back to one-at-a-time if needed."""
-    try:
-        response = ollama.embed(model=config.EMBED_MODEL, input=texts)
-        embeddings = response["embeddings"]
-        if len(embeddings) == len(texts):
-            return embeddings
-    except Exception:
-        pass
-    return [ollama.embeddings(model=config.EMBED_MODEL, prompt=t)["embedding"] for t in texts]
+    """Embed a batch of texts with Bedrock Titan V2."""
+    from .embeddings import embed_batch as _bedrock_embed
+
+    return _bedrock_embed(texts)
 
 
 def _batched(items: list, size: int) -> Iterator[list]:

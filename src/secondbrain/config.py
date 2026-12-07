@@ -20,10 +20,10 @@ VAULT_DIR: Path = _path_env("SECOND_BRAIN_DIR", Path.home() / "Second-Brain")
 # the EFS mount so the index survives task replacement.
 CHROMA_DIR: Path = _path_env("SECOND_BRAIN_CHROMA_DIR", VAULT_DIR / ".indexes" / "chroma")
 
-EMBED_MODEL: str = os.environ.get("SECOND_BRAIN_EMBED_MODEL", "mxbai-embed-large")
+EMBED_MODEL: str = os.environ.get("SECOND_BRAIN_EMBED_MODEL", "amazon.titan-embed-text-v2:0")
 COLLECTION: str = os.environ.get("SECOND_BRAIN_COLLECTION", "second_brain")
 
-# Chunking. 200 words is a safe budget for mxbai-embed-large's 512-token
+# Chunking. 200 words is a safe budget for Titan V2's 512-token
 # context; the 20-word overlap limits how badly a split mid-paragraph hurts.
 CHUNK_WORDS: int = int(os.environ.get("SECOND_BRAIN_CHUNK_WORDS", "200"))
 CHUNK_OVERLAP: int = int(os.environ.get("SECOND_BRAIN_CHUNK_OVERLAP", "20"))

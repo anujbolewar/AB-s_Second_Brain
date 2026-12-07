@@ -5,9 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import ollama
-
 from . import config
+from .embeddings import embed_one
 from .indexer import get_collection
 
 
@@ -34,7 +33,7 @@ class Hit:
 
 
 def embed_query(text: str) -> list[float]:
-    return ollama.embeddings(model=config.EMBED_MODEL, prompt=text)["embedding"]
+    return embed_one(text)
 
 
 def search(query: str, top_k: int = 5, chroma_dir: Path | None = None) -> list[Hit]:
